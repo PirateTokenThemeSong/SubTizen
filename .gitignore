@@ -16,3 +16,6 @@ Thumbs.db
 *~
 .idea/
 .vscode/
+
+# Local TV address for tools/deploy.sh
+/tools/tv.local

@@ -1550,6 +1550,19 @@ body.dark #nav .avatar {
     color: #f2f2f7;
 }
 
+/*
+ * A focused tab paints a white pill (`#nav .tab:focus`), so its label has to
+ * stay dark. The two blocks above set a light colour on every tab, and
+ * `body.dark #nav .tab` / `body.now-active #nav .tab` outrank the plain
+ * `#nav .tab:focus` selector, which left the selected tab's text white on
+ * white in dark mode and on the Now Playing / AirPlay screens.
+ */
+body.dark #nav .tab:focus,
+body.now-active #nav .tab:focus {
+    background: #ffffff;
+    color: #000000;
+}
+
 body.dark .section-title {
     color: #f2f2f7;
 }

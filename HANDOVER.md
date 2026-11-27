@@ -183,6 +183,14 @@ is nothing to navigate before a server is connected.
 launch. Tizen 2.4's WebKit has no CSS custom properties, so the dark theme is a block of
 explicit `body.dark` rule overrides rather than variable swaps.
 
+**Focused tabs stay legible.** `#nav .tab:focus` paints a white pill, so the label must be
+dark. The `body.dark #nav .tab` and `body.now-active #nav .tab` colour overrides carry an
+extra element selector, so they outrank the plain `:focus` rule and won once a tab was
+focused in dark mode (or on the Now Playing / AirPlay screens): light text on a white pill.
+A later `body.dark #nav .tab:focus, body.now-active #nav .tab:focus` block re-asserts the
+black label. Any new `body.*` override that sets a tab colour needs the same treatment, or
+the focus ring goes blank again.
+
 ## Remote control
 
 Tizen only delivers media and number keys to the page if the app registers them first via

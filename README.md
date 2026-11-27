@@ -91,7 +91,8 @@ release; the current release is `1.1`.
 
 Produces `dist/SubTizen.wgt`. Uses the Tizen Studio packager if installed at
 `~/tizen-studio` (set `TIZEN_PROFILE` to your signing profile), otherwise falls back to
-plain `zip` — which is what a `.wgt` is. Note that a TV can reject an **unsigned** package
+plain `zip` or, when that is missing, Python's `zipfile` — a `.wgt` is just a zip with
+`config.xml` at the root. Note that a TV can reject an **unsigned** package
 (`install failed[118]`); if yours does, sign it with a certificate that includes the TV's DUID
 (for example with Tizen Studio's Certificate Manager, or `tizen-cli build`).
 
@@ -113,6 +114,18 @@ yourself with `./tools/package.sh`.
 ### Apps2Samsung
 Get the Apps2Samsung app and search for Subtizen
 https://github.com/Apps2Samsung/Apps2Samsung
+
+### One command from a checkout
+
+```bash
+./tools/deploy.sh --launch
+```
+
+Builds the widget, signs it with the Apps2Samsung CLI's certificate for your TV and installs
+it (opening it with `--launch`). No Tizen Studio, `sdb` or `zip` needed. The TV address is
+read from `tools/tv.local` (gitignored, one line with the IP — `./tools/deploy.sh --scan`
+finds it) or `$SUBTIZEN_TV`. The TV needs Developer Mode on, with this machine's IP as the
+Host PC IP; a TV often drops the first SDB connection, so the script retries before failing.
 
 ## AirPlay (optional)
 

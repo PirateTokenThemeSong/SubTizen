@@ -5,7 +5,8 @@
 # Prefers the official Tizen Studio CLI if present; otherwise falls back to
 # a plain zip, which is what a .wgt actually is (a zip with config.xml at
 # the root plus an author-signature.xml). The fallback produces a package
-# suitable for sideloading in developer mode.
+# suitable for sideloading in developer mode. It uses `zip` when available
+# and Python's zipfile otherwise (a stock Windows + Git Bash has no zip).
 #
 set -euo pipefail
 
@@ -33,6 +34,32 @@ if [ -x "$TIZEN_CLI" ]; then
 fi
 
 echo "==> Tizen Studio CLI not found; packaging as zip (sideload-ready)"
-( cd "$APP_DIR" && zip -q -r -X "$OUT" . -x '.*' -x '*/.*' )
+if command -v zip >/dev/null 2>&1; then
+    ( cd "$APP_DIR" && zip -q -r -X "$OUT" . -x '.*' -x '*/.*' )
+else
+    PYTHON="$(command -v python3 || command -v python || true)"
+    if [ -z "$PYTHON" ]; then
+        echo "!! Neither zip nor python is available; cannot package." >&2
+        exit 1
+    fi
+    echo "==> zip not found; building the archive with $PYTHON"
+    "$PYTHON" - "$APP_DIR" "$OUT" <<'PY'
+"""A .wgt is a zip with config.xml at the root. Mirrors `zip -r -X`: files
+only, forward slashes, no dotfiles, deterministic order."""
+import os
+import sys
+import zipfile
+
+app_dir, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
+    for base, dirs, files in os.walk(app_dir):
+        dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+        for name in sorted(files):
+            if name.startswith('.'):
+                continue
+            path = os.path.join(base, name)
+            zf.write(path, os.path.relpath(path, app_dir).replace(os.sep, '/'))
+PY
+fi
 echo "==> Built $OUT"
 unzip -l "$OUT" | tail -n +4 | head -n -2

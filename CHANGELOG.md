@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `tools/deploy.sh`: builds, signs and installs on the TV in one command through the
+  Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
+
+### Changed
+- `tools/package.sh` builds the `.wgt` with Python's `zipfile` when `zip` is not installed
+  (a stock Windows Git Bash has none), instead of failing.
+
+### Fixed
+- The tab name under the focus ring vanished in dark mode (white text on the white focused
+  pill), and on the Now Playing and AirPlay screens as well.
+
 ## 1.1
 
 ### Added
