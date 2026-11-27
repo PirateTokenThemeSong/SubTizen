@@ -17,6 +17,9 @@
   (a stock Windows Git Bash has none), instead of failing.
 
 ### Fixed
+- Walking back up the home screen stopped with the first row's artwork at the top edge, so the
+  "Recently Played" title above it could never be seen again. A reveal now brings the focused
+  row's title back too, and an album's or playlist's header when its first track is focused.
 - The home screen is shown with whatever did load when one of its sections fails, instead of
   staying on the loading screen.
 - The tab name under the focus ring vanished in dark mode (white text on the white focused

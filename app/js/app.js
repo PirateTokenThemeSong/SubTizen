@@ -2773,19 +2773,65 @@
     }
 
     /*
+     * The header that belongs to a focused item. `#screen-albums` puts a `.section-title` above
+     * each card row, the album, artist and playlist screens a `.detail-head` above their list.
+     *
+     * In a card row the title belongs to every card. In a long list only the first item is close
+     * enough to its header for revealing it to be a step rather than a jump across the whole list,
+     * so later items get nothing (walking to track 20 must not scroll back up to the cover).
+     */
+    function headingFor(node) {
+        var list = node.parentNode;
+        var prev;
+
+        if (!list || !list.className) {
+            return null;
+        }
+        prev = list.previousElementSibling;
+        while (prev && prev.nodeType !== 1) {
+            prev = prev.previousElementSibling;
+        }
+        if (!prev || !prev.className) {
+            return null;
+        }
+        if (prev.className.indexOf('section-title') < 0 &&
+                prev.className.indexOf('detail-head') < 0) {
+            return null;
+        }
+        if (list.className.indexOf('grid') < 0 && list.firstElementChild !== node) {
+            return null;
+        }
+        return prev;
+    }
+
+    /*
      * Keep an element inside the screen with a 20 px margin, judged from where it actually is. Idempotent:
      * running it twice changes nothing, so it cannot be pushed one way and pulled back.
+     *
+     * `heading` is the title of the row the element sits in. Scrolling up to a card stops at the
+     * card's top edge, which leaves the title above it clipped for as long as the screen is
+     * scrolled — walking back up the home screen could never recover "Recently Played". So a
+     * clipped heading is revealed too, and a heading that is already visible changes nothing.
      */
-    function revealInScreen(node, screen) {
+    function revealInScreen(node, screen, heading) {
         var r = node.getBoundingClientRect();
         var s = screen.getBoundingClientRect();
         var margin = 20;
         var delta = 0;
+        var h;
 
-        if (r.top < s.top + margin) {
-            delta = r.top - (s.top + margin);
-        } else if (r.bottom > s.bottom - margin) {
-            delta = r.bottom - (s.bottom - margin);
+        if (heading) {
+            h = heading.getBoundingClientRect();
+            if (h.top < s.top + margin) {
+                delta = h.top - (s.top + margin);
+            }
+        }
+        if (!delta) {
+            if (r.top < s.top + margin) {
+                delta = r.top - (s.top + margin);
+            } else if (r.bottom > s.bottom - margin) {
+                delta = r.bottom - (s.bottom - margin);
+            }
         }
         if (delta) {
             screen.scrollTop += delta;
@@ -2827,6 +2873,7 @@
         var row = node.parentNode;
         var isRowCard = !!(row && row.className && row.className.indexOf('grid') >= 0);
         var rowTarget = 0;
+        var heading = headingFor(node);
 
         /*
          * Walk up by parentNode, not offsetParent: `.screen` is not positioned, so it is never an
@@ -2855,7 +2902,7 @@
             rowTarget = rowScrollFor(node, row);
             writeScroll(row, 'scrollLeft', rowTarget);
         }
-        revealInScreen(node, screen);
+        revealInScreen(node, screen, heading);
 
         node.focus();
         rememberRowPosition(node);
@@ -2866,7 +2913,7 @@
             if (isRowCard) {
                 writeScroll(row, 'scrollLeft', rowTarget);
             }
-            revealInScreen(node, screen);
+            revealInScreen(node, screen, heading);
         }, 0);
     }
 
