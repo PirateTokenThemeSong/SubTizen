@@ -41,6 +41,8 @@
         homeLoadedAt: 0,
         rowMemory: {},              /* last focused card index per home row */
         nowTint: null,              /* tint for the Now Playing screen only */
+        showAirplayTab: true,       /* settings: is the AirPlay tab in the nav bar */
+        prefsReturn: 'screen-albums',   /* screen the settings menu was opened from */
         casting: false,             /* an AirPlay cast owns the player bar */
         barSig: '',
         seekerTimer: null,
@@ -3498,7 +3500,7 @@
         document.addEventListener('keydown', function (event) {
             var key = event.keyCode;
             var target = document.activeElement;
-            var cards, next, rowsQ, idxQ;
+            var cards, next, rowsQ, idxQ, rowsS, idxS;
 
             /*
              * A list handler already acted on this keypress. Activating a card
@@ -3531,6 +3533,39 @@
                     target.click();
                     return;
                 }
+            }
+
+            /*
+             * Settings is a short list of switches. Up/Down walk the rows, Up
+             * from the first one reaches the nav bar, Enter or either
+             * horizontal arrow flips the focused row, and Back returns.
+             */
+            if ($('screen-settings').className.indexOf('active') >= 0) {
+                rowsS = settingsRows();
+                idxS = indexIn(rowsS, target);
+                if (key === 38 || key === 40) {
+                    event.preventDefault();
+                    if (key === 38) {
+                        if (idxS <= 0) {
+                            focusNav();
+                        } else {
+                            focusNode(rowsS[idxS - 1]);
+                        }
+                    } else if (idxS >= 0 && rowsS[idxS + 1]) {
+                        focusNode(rowsS[idxS + 1]);
+                    } else if (idxS < 0 && rowsS.length) {
+                        focusNode(rowsS[0]);
+                    }
+                } else if (key === 37 || key === 39 || key === 13 || key === 29443) {
+                    event.preventDefault();
+                    if (target && target.className.indexOf('setting-row') >= 0) {
+                        target.click();
+                    }
+                } else if (key === 10009 || key === 461) {
+                    event.preventDefault();
+                    closePrefs();
+                }
+                return;
             }
 
             /*
@@ -4258,8 +4293,9 @@
             saveConnection({ url: url, user: user, pass: pass, bridge: bridge, auth: saved.auth });
             AirPlay.configure(bridge, url);
             AirPlay.start();
-            closeSettings('screen-airplay');
-            selectTab('airplay');
+            /* The AirPlay tab may be hidden by the setting; do not land on it then. */
+            closeSettings(state.showAirplayTab ? 'screen-airplay' : 'screen-albums');
+            selectTab(state.showAirplayTab ? 'airplay' : 'albums');
             renderAirPlay();
             AirPlay.poll();
             setStatus('AirPlay bridge saved.', false);
@@ -4395,9 +4431,16 @@
         AirPlay.on('begin', function (snap) {
             /* Casting is a deliberate act, so it takes over from the queue. */
             el.audio.pause();
-            selectTab('airplay');
-            renderAirPlay();
-            show('screen-airplay');
+            /*
+             * A TV that hid the AirPlay tab does not want a cast to pull the
+             * screen away from browsing: the player bar still shows it, and its
+             * play button mutes the stream.
+             */
+            if (state.showAirplayTab) {
+                selectTab('airplay');
+                renderAirPlay();
+                show('screen-airplay');
+            }
             setStatus('AirPlay' + (snap.status && snap.status.client ?
                 ' from ' + snap.status.client : '') + '.', false);
         });
@@ -4423,7 +4466,7 @@
         var i;
         for (i = 0; i < tabs.length; i++) {
             if (!tabs[i].getAttribute('data-tab')) {
-                continue;   /* the theme toggle is not a tab */
+                continue;   /* the avatar and the gear are not tabs */
             }
             tabs[i].className = 'tab' +
                 (tabs[i].getAttribute('data-tab') === tab ? ' active' : '') +
@@ -4487,6 +4530,100 @@
         }
     }
 
+    /* ---------- Settings screen ---------- */
+
+    var AIRPLAY_TAB_KEY = 'subtizen.airplaytab';
+
+    function prefsDark() {
+        return document.body.className.indexOf('dark') >= 0;
+    }
+
+    /*
+     * The AirPlay tab can be hidden, for a TV that only plays its own library
+     * and should not carry a sixth tab. The tab is hidden with an inline
+     * `display`, not a `hidden` class: `selectTab()` and `renderBar()` both
+     * rewrite a tab's className, which would drop the class and bring it back.
+     */
+    function applyAirplayTab(on) {
+        state.showAirplayTab = on;
+        if (el.airplayTab) {
+            el.airplayTab.style.display = on ? '' : 'none';
+        }
+        try {
+            global.localStorage.setItem(AIRPLAY_TAB_KEY, on ? 'on' : 'off');
+        } catch (e) {
+            /* localStorage may be unavailable; non-fatal */
+        }
+    }
+
+    function loadAirplayTab() {
+        var saved = null;
+        try {
+            saved = global.localStorage.getItem(AIRPLAY_TAB_KEY);
+        } catch (e) {
+            saved = null;
+        }
+        applyAirplayTab(saved !== 'off');
+    }
+
+    function renderPrefs() {
+        $('setting-theme-value').innerHTML = prefsDark() ? 'Dark' : 'Light';
+        $('setting-airplay-value').innerHTML = state.showAirplayTab ? 'On' : 'Off';
+    }
+
+    function togglePref(name) {
+        if (name === 'theme') {
+            applyTheme(!prefsDark());
+        } else if (name === 'airplay') {
+            applyAirplayTab(!state.showAirplayTab);
+            /* Turning the tab off while it is the screen on show has to go somewhere. */
+            if (!state.showAirplayTab && activeScreenId() === 'screen-airplay') {
+                show('screen-albums');
+            }
+        }
+        renderPrefs();
+    }
+
+    function openPrefs() {
+        /*
+         * Already here (the gear is reachable from this screen too): keep the
+         * return target, or Back would land on Settings again.
+         */
+        if (!state.client || activeScreenId() === 'screen-settings') {
+            return;
+        }
+        state.prefsReturn = activeScreenId();
+        renderPrefs();
+        show('screen-settings');
+    }
+
+    function closePrefs() {
+        var back = state.prefsReturn || 'screen-albums';
+        renderPrefs();
+        /*
+         * The AirPlay tab may have been hidden from this very screen, in which
+         * case the screen it came from is no longer reachable.
+         */
+        if (back === 'screen-airplay' && !state.showAirplayTab) {
+            back = 'screen-albums';
+        }
+        show(back);
+    }
+
+    function settingsRows() {
+        return visible(document.querySelectorAll('#settings-list .setting-row'));
+    }
+
+    function bindPrefs() {
+        el.settingsBtn.addEventListener('click', openPrefs, false);
+        $('setting-theme').addEventListener('click', function () {
+            togglePref('theme');
+        }, false);
+        $('setting-airplay').addEventListener('click', function () {
+            togglePref('airplay');
+        }, false);
+    }
+
     /* ---------- Theme ---------- */
 
     var THEME_KEY = 'subtizen.theme';
@@ -4499,7 +4636,6 @@
         document.body.className = document.body.className
             .replace(/\s*dark/, '') +
             (dark ? ' dark' : '');
-        el.themeBtn.innerHTML = dark ? 'Light' : 'Dark';
         try {
             global.localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
         } catch (e) {
@@ -4517,12 +4653,6 @@
         applyTheme(saved === 'dark');
     }
 
-    function bindTheme() {
-        el.themeBtn.addEventListener('click', function () {
-            applyTheme(document.body.className.indexOf('dark') < 0);
-        }, false);
-    }
-
     function init() {
         el.nav = $('nav');
         el.avatar = $('nav-avatar');
@@ -4534,7 +4664,8 @@
         el.nowPlaying = $('now-playing');
         el.npArt = $('np-art');
         el.audio = $('audio');
-        el.themeBtn = $('btn-theme');
+        el.settingsBtn = $('btn-settings');
+        el.airplayTab = $('tab-airplay');
         el.playBtn = $('btn-play');
         el.seekFill = $('seek-fill');
         el.seekElapsed = $('seek-elapsed');
@@ -4642,13 +4773,15 @@
         });
         bindArtistIndex();
         bindTabs();
-        bindTheme();
+        bindPrefs();
         bindRemote();
         bindMediaKeys();
         bindNumberKeys();
         RemoteKeys.registerWhenReady();
         RemoteKeys.bindLifecycle();
         loadTheme();
+        loadAirplayTab();
+        renderPrefs();
 
         var saved = loadConnection();
         if (saved && saved.url && saved.user && saved.pass) {

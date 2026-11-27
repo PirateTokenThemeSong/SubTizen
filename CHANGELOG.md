@@ -3,12 +3,16 @@
 ## Unreleased
 
 ### Added
+- A settings screen behind the gear in the nav bar: **Theme** (Dark / Light) and **Show AirPlay
+  tab**, for a TV that never casts.
 - A home-shaped skeleton screen while a saved connection loads its library, so the connect form
   no longer flashes past with the stored server and credentials filled in.
 - `tools/deploy.sh`: builds, signs and installs on the TV in one command through the
   Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
 
 ### Changed
+- The Dark / Light button at the right of the nav bar is now a gear that opens the settings
+  screen.
 - `tools/package.sh` builds the `.wgt` with Python's `zipfile` when `zip` is not installed
   (a stock Windows Git Bash has none), instead of failing.
 

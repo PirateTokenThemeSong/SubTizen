@@ -199,10 +199,11 @@ them. `setPlayIcon()` swaps the SVG markup rather than writing glyphs, for the s
 
 ## Navigation and theming
 
-The nav pill carries **Albums / Artists / Playlists / Search / Now Playing**, all wired, plus
-a **Dark** / **Light** theme toggle at the right. The circular avatar to its left shows the
-first letter of the signed-in username. The pill is hidden on the login screen, since there
-is nothing to navigate before a server is connected.
+The nav pill carries **Albums / Artists / Playlists / Search / Now Playing / AirPlay**, all
+wired, a circular avatar at the left that reopens the connection form, and a **gear** at the right
+that opens the settings screen. The avatar shows the first letter of the signed-in username. The
+bar is hidden on the login screen and while the boot skeleton is up, since there is nothing to
+navigate before a server is connected.
 
 **Dark mode** stores the choice in `localStorage` under `subtizen.theme` and restores it on
 launch. Tizen 2.4's WebKit has no CSS custom properties, so the dark theme is a block of
@@ -215,6 +216,22 @@ focused in dark mode (or on the Now Playing / AirPlay screens): light text on a 
 A later `body.dark #nav .tab:focus, body.now-active #nav .tab:focus` block re-asserts the
 black label. Any new `body.*` override that sets a tab colour needs the same treatment, or
 the focus ring goes blank again.
+
+## Settings screen
+
+A short vertical list behind the gear (`#screen-settings`), one row per setting, each row a single
+button that shows its current value on the right. Up/Down walk the rows, Up from the first reaches
+the nav bar, Enter or either horizontal arrow flips the focused row, and Back returns to the screen
+it was opened from (`state.prefsReturn`). `openPrefs()` ignores a second open while already on the
+screen, or Back would land on Settings again.
+
+- **Theme** — Dark / Light, the same `subtizen.theme` flag the old nav toggle wrote.
+- **Show AirPlay tab** — hides the sixth tab for a house that never casts; `subtizen.airplaytab`
+  (`on` / `off`, default on). The tab is hidden with an inline `display`, not a `hidden` class:
+  `selectTab()` and `renderBar()` both rewrite a tab's `className`, which would drop the class and
+  bring the tab back. With the tab hidden a cast no longer takes the screen (the player bar still
+  shows it and its play button mutes the stream), `submitConnection()` lands on Albums instead of
+  the hidden screen, and leaving Settings falls back to Albums when it came from AirPlay.
 
 ## Remote control
 

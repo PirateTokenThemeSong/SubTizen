@@ -39,6 +39,7 @@ Apple Music–style interface with synced lyrics.
 - 🌗 **Dark mode** — remembered across launches
 - ✨ **Smooth motion** — covers fade in, rows rise in, the focused card grows, a card's art flies into the album page and back, and Now Playing's lyrics glide while the cover breathes with play and pause. On a slow TV the app notices and switches the optional motion off by itself ("lite mode")
 - 🔍 **Search** — on-screen keyboard, since a TV remote has no text input
+- ⚙️ **Settings** — a gear in the nav bar opens theme (dark / light) and a switch that hides the AirPlay tab on a TV that never casts
 - 🔀 **Shuffle and repeat** — on the Now Playing screen; remembered across launches
 - ❤️ **Favorites** — a heart on Now Playing stars the track on your server, and a Favorites row on Home lists them
 - 📃 **Up Next** — see what plays next (in shuffled order too) and jump to any track
