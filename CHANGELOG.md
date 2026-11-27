@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- A home-shaped skeleton screen while a saved connection loads its library, so the connect form
+  no longer flashes past with the stored server and credentials filled in.
 - `tools/deploy.sh`: builds, signs and installs on the TV in one command through the
   Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
 
@@ -11,6 +13,8 @@
   (a stock Windows Git Bash has none), instead of failing.
 
 ### Fixed
+- The home screen is shown with whatever did load when one of its sections fails, instead of
+  staying on the loading screen.
 - The tab name under the focus ring vanished in dark mode (white text on the white focused
   pill), and on the Now Playing and AirPlay screens as well.
 

@@ -91,6 +91,16 @@
         var screens = document.querySelectorAll('.screen');
         var fromAirPlay = $('screen-airplay').className.indexOf('active') >= 0;
         var i;
+
+        /*
+         * The hint set in index.html <head> has done its job as soon as a
+         * screen is chosen for real. Left set for a first launch, it would keep
+         * forcing `#screen-connect` visible underneath every later screen.
+         */
+        if (document.documentElement.className) {
+            document.documentElement.className = '';
+        }
+
         for (i = 0; i < screens.length; i++) {
             screens[i].className = screens[i].className.replace(/\s*active/, '');
         }
@@ -324,6 +334,16 @@
                     return;
                 }
                 setStatus('Connection failed: ' + err.message, true);
+                /*
+                 * A saved connection that no longer answers must not leave the
+                 * boot skeleton up forever: fall back to the form, which init()
+                 * already filled in, so the server or the password can be fixed.
+                 * Only from the skeleton — a failed Save from the settings screen
+                 * keeps the focus in the form the user is typing in.
+                 */
+                if (!state.client && activeScreenId() === 'screen-boot') {
+                    show('screen-connect');
+                }
             });
         }
 
@@ -524,15 +544,25 @@
 
         function done() {
             pending--;
-            if (pending === 0 && !failed) {
+            if (pending > 0) {
+                return;
+            }
+            if (!failed) {
                 setStatus('Library loaded.', false);
                 state.homeLoadedAt = new Date().getTime();
-                if (keepAirPlay === true &&
-                        $('screen-airplay').className.indexOf('active') >= 0) {
-                    return;
-                }
-                show('screen-albums');
+            } else {
+                /*
+                 * One failed section used to block the home screen entirely,
+                 * which left the boot skeleton up for good. Show the rows that
+                 * did arrive and let the toast carry the error.
+                 */
+                updateHomeVisibility();
             }
+            if (keepAirPlay === true &&
+                    $('screen-airplay').className.indexOf('active') >= 0) {
+                return;
+            }
+            show('screen-albums');
         }
 
         function fail(err) {

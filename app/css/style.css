@@ -73,6 +73,102 @@ html, body {
     display: none;
 }
 
+/* ---------- Boot skeleton ---------- */
+
+/*
+ * Shown while a saved connection loads its library, so a returning user never
+ * sees the connect form (with the credentials already in it) flash past. The
+ * shapes mirror a card row and the screen starts below the nav, so the first
+ * title sits at the same 176px the real home screen uses and nothing jumps.
+ *
+ * `html.fresh` is the first-paint hint from the inline script in index.html,
+ * set when there is no saved connection: then there is nothing to load and the
+ * form belongs on screen from the first frame. `show()` clears it.
+ */
+html.fresh #screen-boot {
+    display: none;
+}
+
+html.fresh #screen-connect {
+    display: block;
+}
+
+/*
+ * One opacity pulse on the container, not per shape: an animation on a dozen
+ * nodes repaints a dozen boxes every frame, which a 2016 TV cannot afford, and
+ * lite mode turns it off entirely.
+ */
+#screen-boot .boot-hero {
+    -webkit-animation: boot-pulse 1.7s ease-in-out infinite;
+    animation: boot-pulse 1.7s ease-in-out infinite;
+}
+
+@-webkit-keyframes boot-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.45; }
+}
+
+@keyframes boot-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.45; }
+}
+
+.boot-title {
+    width: 340px;
+    height: 24px;
+    margin: 26px 0 18px;
+    border-radius: 8px;
+    background: rgba(23, 38, 61, 0.12);
+}
+
+.boot-row {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: nowrap;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding: 0 0 34px;
+}
+
+.boot-card {
+    width: 300px;
+    -webkit-flex: 0 0 300px;
+    flex: 0 0 300px;
+    margin: 0 26px 0 0;
+}
+
+.boot-art {
+    display: block;
+    width: 300px;
+    height: 300px;
+    border-radius: 12px;
+    background: rgba(23, 38, 61, 0.12);
+}
+
+.boot-line {
+    display: block;
+    width: 210px;
+    height: 18px;
+    margin-top: 14px;
+    border-radius: 6px;
+    background: rgba(23, 38, 61, 0.10);
+}
+
+body.dark .boot-title,
+body.dark .boot-art {
+    background: rgba(255, 255, 255, 0.13);
+}
+
+body.dark .boot-line {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+body.lite #screen-boot .boot-hero {
+    -webkit-animation: none;
+    animation: none;
+}
+
 #nav {
     position: relative;
     height: 150px;

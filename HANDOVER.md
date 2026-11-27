@@ -10,6 +10,31 @@ cover art, album detail, and real audio playback (MP3 and FLAC-transcoded-to-MP3
 confirmed working, along with D-pad navigation, media keys, number-pad track jumps, the
 seeker, and dark mode.
 
+## Boot and the loading skeleton
+
+A launch with a saved connection lands on `#screen-boot`, a home-shaped skeleton, instead of the
+connect form. The form used to be the first screen in `index.html`, so it painted with the stored
+server, username and password already filled in and then vanished once the library arrived — a
+flash of credentials on every start.
+
+- **First paint.** `#screen-boot` is the `active` screen in the markup. The inline script in
+  `<head>` reads `subtizen.connection` and, when there is none, sets `html.fresh` before the first
+  paint: a first launch has nothing to load, so the form belongs on screen from the start. `show()`
+  clears the hint on the first real screen change; left set, it would force `#screen-connect` to
+  stay visible underneath every later screen.
+- **Geometry.** The skeleton mirrors the home screen: two rows of 300 px cards under 340 px title
+  bars, starting at the same 176 px the first real section title uses (the nav is hidden, `#app`
+  still starts at 150 px). The rows are replaced in place, so nothing jumps when they arrive.
+- **Leaving it.** `loadHome()`'s `done()` shows `screen-albums` when the last section settles, and
+  now does so even when a section failed — one dead endpoint used to block the home screen and
+  would have pinned the skeleton forever (`updateHomeVisibility()` then shows the empty message).
+  `connect()`'s failure path shows the form only when the skeleton is up, so a failed Save from the
+  settings screen does not pull focus out of the field being typed in. The ping has a 15 s XHR
+  timeout, so a server that has gone away always ends here rather than hanging.
+- **Cost.** One `opacity` pulse on `.boot-hero`, not one per shape (a dozen animated boxes is a
+  dozen boxes repainted per frame), and `body.lite` turns it off. The dark theme only swaps the
+  two fill colours.
+
 ## Home screen
 
 Three sections, in order:

@@ -5,6 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>SubTizen</title>
     <link rel="stylesheet" href="css/style.css">
+    <script>
+    /*
+     * Runs before the first paint. A launch with no saved connection has
+     * nothing to load, so the connect form belongs on screen immediately and
+     * the boot skeleton must not paint for a frame. A saved connection is the
+     * other way round: the skeleton goes up and the form (which would appear
+     * with the stored credentials already filled in) never shows at all.
+     * `show()` drops this hint on the first real screen change.
+     */
+    (function () {
+        var saved = null;
+        try {
+            saved = JSON.parse(localStorage.getItem('subtizen.connection') || 'null');
+        } catch (e) {
+            saved = null;
+        }
+        if (!(saved && saved.url && saved.user && saved.pass)) {
+            document.documentElement.className = 'fresh';
+        }
+    }());
+    </script>
 </head>
 <body class="no-player">
 
@@ -26,8 +47,37 @@
 
 <div id="app">
 
+    <!--
+      Boot skeleton. A saved connection lands here while its library loads, so
+      a returning user never sees the connect form flash past with the stored
+      server, username and password already filled in. The shapes follow the
+      home screen (card rows), so nothing jumps when the real rows replace it.
+      app.js leaves this screen once the home rows are ready, or falls back to
+      the form when the saved server no longer answers.
+    -->
+    <section id="screen-boot" class="screen active">
+        <div class="boot-hero">
+            <div class="boot-title"></div>
+            <div class="boot-row">
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+            </div>
+            <div class="boot-title"></div>
+            <div class="boot-row">
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+                <div class="boot-card"><div class="boot-art"></div><div class="boot-line"></div></div>
+            </div>
+        </div>
+    </section>
+
     <!-- Connect -->
-    <section id="screen-connect" class="screen active">
+    <section id="screen-connect" class="screen">
         <div class="panel">
             <h1>SubTizen</h1>
             <p class="hint" id="connect-hint">Connect to your Subsonic server</p>
