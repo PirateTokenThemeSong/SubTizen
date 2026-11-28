@@ -117,12 +117,30 @@
         this.request('ping', {}, onSuccess, onError);
     };
 
-    Subsonic.prototype.getAlbumList = function (type, size, offset, onSuccess, onError) {
-        this.request('getAlbumList2', {
+    /*
+     * Libraries. A server can expose more than one music folder, and every
+     * listing endpoint takes a single `musicFolderId` to narrow itself to one
+     * of them — there is no "all but this one". The app therefore calls an
+     * endpoint once per enabled library and merges, which is why every list
+     * method below takes an optional `folder`.
+     */
+    Subsonic.prototype.getMusicFolders = function (onSuccess, onError) {
+        this.request('getMusicFolders', {}, onSuccess, onError);
+    };
+
+    function folderParams(params, folder) {
+        if (folder) {
+            params.musicFolderId = folder;
+        }
+        return params;
+    }
+
+    Subsonic.prototype.getAlbumList = function (type, size, offset, folder, onSuccess, onError) {
+        this.request('getAlbumList2', folderParams({
             type: type || 'alphabeticalByArtist',
             size: size || 50,
             offset: offset || 0
-        }, onSuccess, onError);
+        }, folder), onSuccess, onError);
     };
 
     /*
@@ -132,14 +150,14 @@
      * everything) and rank it client-side. The pool is capped because the
      * response is parsed on a TV with limited memory.
      */
-    Subsonic.prototype.getSongPool = function (size, offset, onSuccess, onError) {
-        this.request('search3', {
+    Subsonic.prototype.getSongPool = function (size, offset, folder, onSuccess, onError) {
+        this.request('search3', folderParams({
             query: '',
             songCount: size || 500,
             songOffset: offset || 0,
             albumCount: 0,
             artistCount: 0
-        }, onSuccess, onError);
+        }, folder), onSuccess, onError);
     };
 
     Subsonic.prototype.getAlbum = function (id, onSuccess, onError) {
@@ -151,8 +169,8 @@
      * (`artists.index[].artist[]`). The app flattens and re-sorts it, so the
      * server's bucketing is only used as the source of the list.
      */
-    Subsonic.prototype.getArtists = function (onSuccess, onError) {
-        this.request('getArtists', {}, onSuccess, onError);
+    Subsonic.prototype.getArtists = function (folder, onSuccess, onError) {
+        this.request('getArtists', folderParams({}, folder), onSuccess, onError);
     };
 
     Subsonic.prototype.getArtist = function (id, onSuccess, onError) {
@@ -192,21 +210,21 @@
     };
 
     /* Favorites: the starred songs, and star/unstar for one item. */
-    Subsonic.prototype.getStarred = function (onSuccess, onError) {
-        this.request('getStarred2', {}, onSuccess, onError);
+    Subsonic.prototype.getStarred = function (folder, onSuccess, onError) {
+        this.request('getStarred2', folderParams({}, folder), onSuccess, onError);
     };
 
     Subsonic.prototype.star = function (id, on, onSuccess, onError) {
         this.request(on ? 'star' : 'unstar', { id: id }, onSuccess, onError);
     };
 
-    Subsonic.prototype.search3 = function (query, onSuccess, onError) {
-        this.request('search3', {
+    Subsonic.prototype.search3 = function (query, folder, onSuccess, onError) {
+        this.request('search3', folderParams({
             query: query,
             songCount: 50,
             albumCount: 20,
             artistCount: 20
-        }, onSuccess, onError);
+        }, folder), onSuccess, onError);
     };
 
     /*

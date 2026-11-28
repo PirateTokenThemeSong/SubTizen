@@ -204,18 +204,59 @@ them. `setPlayIcon()` swaps the SVG markup rather than writing glyphs, for the s
 
 ## Albums
 
-Every album on the server, A–Z, as a plain vertical list — the same shape as Artists and Playlists.
-`getAlbumList2?type=alphabeticalByName` with `size`/`offset`, 100 rows a page (`ALBUM_PAGE`); Down on
-the last row asks for the next page, a short page marks the list exhausted. `resetAlbums()` drops the
-pages on a new connection so a second server never shows the first one's albums.
+The whole library, in the sort the user picked, in one of two shapes. Two pill buttons above it carry
+the choices (`#album-controls`): Sort cycles A-Z → Artist → Recently added → Most played, View toggles
+List → Grid. Both live in `localStorage` (`subtizen.albumsort`, `subtizen.albumview`) and `cycleAlbumSort()`
+re-asks the server while `toggleAlbumView()` only re-renders what is loaded.
 
-The rows reuse the playlist row markup and CSS (`.playlist`, `.playlist-art`, `.playlist-text`,
-`.playlist-count`): it is the generic list-row shape, art on the left, name and artist, a year on the
-right. Enter opens the album with `returnTo = 'screen-albums'`, so Back leaves the album for the list
-and returns focus to the row it came from (the cover flight works here too: `leaveAlbum()` looks for
-any `[data-list][data-id]` row, not just a `.card`). Opened from a Home row instead, the same album's
-Back button reads "← Home" and returns there — the label is set in `openAlbum()` from
-`state.albumReturn`.
+**Sorting is the server's.** Each sort is a `getAlbumList2?type=` value (`alphabeticalByName`,
+`alphabeticalByArtist`, `newest`, `highest`), so paging stays exact and nothing is re-sorted in memory.
+
+**List or grid.** List rows reuse the playlist row markup and CSS (`.playlist`, `.playlist-art`, ...):
+it is the generic list-row shape. Grid view renders the home card markup into the same element with the
+class flipped to `grid album-grid`, which is the flash row's flex layout with `flex-wrap: wrap` and the
+shelf's scrolling padding removed (`.album-grid` in the CSS). The card markup is what makes the D-pad
+free: `cardsPerRow()` measures a visual row and `moveAlbumGrid()` steps by it, while Left/Right walk one
+card (`moveAlbumCard`) — no separate grid navigation code. `headingFor()` returns nothing for
+`.album-grid`, so walking the grid never drags the header above the cards into view.
+
+**Focus chain.** Down from a control enters the albums, Up from the first row goes back to the controls,
+Up again to the nav bar; Down on the last row (or the last visual row, in grid) fills the next page.
+Enter opens the album with `returnTo = 'screen-albums'`, so Back leaves the album for the list and
+returns focus to the row it came from — the cover flight works here too, because `leaveAlbum()` looks
+for any `[data-list][data-id]` row and any `.art`/`.playlist-art` inside it. Opened from a Home row
+instead, the Back button reads "← Home" and returns there (`openAlbum()` sets the label from
+`state.albumReturn`).
+
+**Libraries.** A server can announce several music folders and Subsonic narrows a listing to one
+`musicFolderId` at a time, so each enabled library gets its own paged stream (`state.albums.sources`)
+and the list is a k-way merge of their heads (`compareAlbums`, in the order that sort's server type
+produces). That keeps a merged list as correct as a single one. With every library on there is exactly
+one unfiltered stream — the common case costs nothing. Down on the last row calls `fillAlbums()`, which
+asks every stream whose buffer is empty for one page and then merges; `st.filling` keeps two keypresses
+from double-paging it. `resetAlbums()` drops the streams on a new connection, a new sort or a library
+change.
+
+## Libraries (music folders)
+
+`getMusicFolders` is sampled once per connection (`loadFolders()`) and the results fill one toggle row
+per folder under **Libraries** in the settings screen. `state.folders.enabled` maps id → off and lives in
+`subtizen.libraries`; a folder missing from the map is on, so a library added on the server later shows
+up enabled. `folderList()` decides the shape of every listing request: all enabled → a single unfiltered
+request (`[null]`), a subset → one id each. The last enabled library cannot be switched off
+("Keep at least one library on.").
+
+Everything that lists music obeys the filter through `fanOut(one, combine, onFail)`, which runs a call
+per enabled library and merges the answers (a library that errors is skipped, not fatal): the albums tab
+(streams, above), artists and search (`getArtists`/`search3` have no paging, so a plain merge), the
+Favorites and Top Picks pools, and the Recently Added shelf. Recently Added is the one bounded case: with
+several libraries on it takes one page per library, merges by `created` and stops, instead of paging each
+library out of step. Playlists are not folder-scoped by Subsonic and are left alone. The local listening
+history carries no folder id either, so Recently Played can list an album from a library that is now off.
+
+A library change calls `refreshLibraryContent()`: the album streams are rebuilt, the artists list is
+marked stale and the home rows reload quietly (`loadHome()` skips its screen switch when the settings
+screen is up). Coming back to an album list that a change emptied refills it from `show()`.
 
 ## Navigation and theming
 
@@ -258,6 +299,11 @@ screen, or Back would land on Settings again.
   bring the tab back. With the tab hidden a cast no longer takes the screen (the player bar still
   shows it and its play button mutes the stream), `submitConnection()` lands on Albums instead of
   the hidden screen, and leaving Settings falls back to Albums when it came from AirPlay.
+- **Libraries** — one row per music folder the server announces (see "Libraries (music folders)"):
+  `subtizen.libraries`, a map of id → off. The block hides itself while the folder list is unknown.
+  These rows are built by `renderLibraries()` and their clicks are delegated from `#library-list`,
+  because the rows are replaced whenever the folder list arrives; `settingsRows()` therefore queries
+  `#screen-settings .setting-row` rather than the static list.
 
 ## Remote control
 

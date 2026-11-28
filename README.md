@@ -39,7 +39,7 @@ Apple Music–style interface with synced lyrics.
 - 🌗 **Dark mode** — remembered across launches
 - ✨ **Smooth motion** — covers fade in, rows rise in, the focused card grows, a card's art flies into the album page and back, and Now Playing's lyrics glide while the cover breathes with play and pause. On a slow TV the app notices and switches the optional motion off by itself ("lite mode")
 - 🔍 **Search** — on-screen keyboard, since a TV remote has no text input
-- ⚙️ **Settings** — a gear in the nav bar opens theme (dark / light) and a switch that hides the AirPlay tab on a TV that never casts
+- ⚙️ **Settings** — a gear in the nav bar opens theme (dark / light), a switch that hides the AirPlay tab on a TV that never casts, and a per-library on/off for each music folder your server exposes
 - 🔀 **Shuffle and repeat** — on the Now Playing screen; remembered across launches
 - ❤️ **Favorites** — a heart on Now Playing stars the track on your server, and a Favorites row on Home lists them
 - 📃 **Up Next** — see what plays next (in shuffled order too) and jump to any track
@@ -52,7 +52,7 @@ Apple Music–style interface with synced lyrics.
 | Screen | What it does |
 |---|---|
 | **Home** | Recently Played, Favorites, Recently Added and Top Picks as horizontal card rows that page as you scroll right; empty rows are hidden |
-| **Albums** | Every album on the server A–Z, with year; Enter opens it. Loads 100 at a time as you scroll down |
+| **Albums** | Every album on the server, with a **Sort** (A-Z, Artist, Recently added, Most played) and a **View** (list or grid of covers) above it; Enter opens it. Loads 100 at a time as you scroll down |
 | **Artists** | Every artist A–Z, with a letter strip; Enter opens their albums |
 | **Playlists** | Playlists from the server, with owner and song count; Enter opens the track list |
 | **Search** | On-screen keyboard with debounced results, albums first then songs |

@@ -88,17 +88,25 @@
             seq: 0
         },
         /*
-         * The Albums tab pages through `getAlbumList2?type=alphabeticalByName`, so unlike the
-         * playlists (which arrive in one response) it needs the same offset/exhausted pair the
-         * home rows use.
+         * The Albums tab merges one paged stream per enabled library (see
+         * "Albums (the whole library)"), so it carries the streams, the merged
+         * items, the sort and the view.
          */
         albums: {
             items: [],
-            offset: 0,
+            sources: [],
+            sort: 'alpha',
+            view: 'list',
             exhausted: false,
-            loading: false,
-            loaded: false,
+            filling: false,
             seq: 0
+        },
+        /* The server's music folders, and which of them the app may read. */
+        folders: {
+            items: [],
+            enabled: {},        /* id -> false; a missing id means on */
+            loaded: false,
+            loading: false
         },
         /* Entries of the playlist currently open on the playlist screen. */
         playlistSongs: [],
@@ -179,6 +187,15 @@
          */
         if (TAB_FOR_SCREEN[screenId]) {
             selectTab(TAB_FOR_SCREEN[screenId]);
+        }
+
+        /*
+         * A library change throws the album list away (its streams are filtered
+         * differently now), so coming back to an empty one refills it instead of
+         * leaving a blank screen.
+         */
+        if (screenId === 'screen-albums' && !state.albums.items.length) {
+            fillAlbums();
         }
 
         focusFirst();
@@ -362,14 +379,18 @@
             client.ping(function (response) {
                 state.client = client;
                 state.homeLoadedAt = 0;
-                resetAlbums();
+                state.folders.loaded = false;
                 saveConnection({ url: url, user: user, pass: pass, bridge: bridge || '', auth: client.auth });
                 setAvatar(user);
                 AirPlay.configure(bridge, url);
                 AirPlay.start();
                 resetSettingsForm();
                 setStatus('Connected to ' + (response.version || 'server') + '.', false);
-                loadHome(true);
+                /* The library list decides what the lists may show, so it comes first. */
+                loadFolders(function () {
+                    resetAlbums();
+                    loadHome(true);
+                });
             }, function (err) {
                 if (mode === 'token' && err.api) {
                     attempt('plain');
@@ -604,6 +625,11 @@
                     $('screen-airplay').className.indexOf('active') >= 0) {
                 return;
             }
+            /* A library toggle reloads quietly; it must not pull the screen away. */
+            if (activeScreenId() === 'screen-settings' ||
+                    activeScreenId() === 'screen-connect') {
+                return;
+            }
             show('screen-home');
         }
 
@@ -668,8 +694,14 @@
                 receive(section.pool.slice(section.offset, section.offset + PAGE_SIZE));
                 return;
             }
-            state.client.getStarred(function (response) {
-                var songs = (response.starred2 && response.starred2.song) || [];
+            fanOut(function (folder, ok, bad) {
+                state.client.getStarred(folder, ok, bad);
+            }, function (parts) {
+                var songs = [];
+                var i;
+                for (i = 0; i < parts.length; i++) {
+                    songs = songs.concat((parts[i].starred2 && parts[i].starred2.song) || []);
+                }
                 songs.sort(function (a, b) {
                     return String(b.starred || '').localeCompare(String(a.starred || ''));
                 });
@@ -689,9 +721,15 @@
                     section.offset + PAGE_SIZE));
                 return;
             }
-            state.client.getSongPool(SONG_POOL_SIZE, 0, function (response) {
-                var songs = (response.searchResult3 &&
-                    response.searchResult3.song) || [];
+            fanOut(function (folder, ok, bad) {
+                state.client.getSongPool(SONG_POOL_SIZE, 0, folder, ok, bad);
+            }, function (parts) {
+                var songs = [];
+                var i;
+                for (i = 0; i < parts.length; i++) {
+                    songs = songs.concat((parts[i].searchResult3 &&
+                        parts[i].searchResult3.song) || []);
+                }
                 songs.sort(function (a, b) {
                     return (b.playCount || 0) - (a.playCount || 0);
                 });
@@ -701,10 +739,31 @@
             return;
         }
 
-        state.client.getAlbumList('newest',
-            PAGE_SIZE, section.offset, function (response) {
-                receive((response.albumList2 && response.albumList2.album) || []);
-            }, fail);
+        /*
+         * Recently Added with several libraries on: one page each, merged by
+         * the date the server sorted them by. The shelf then stops (it holds
+         * the newest PAGE_SIZE across the libraries) rather than paging each
+         * library out of step. With every library on this is the plain paged
+         * request it always was.
+         */
+        fanOut(function (folder, ok, bad) {
+            state.client.getAlbumList('newest', PAGE_SIZE, folder ? 0 : section.offset,
+                folder, ok, bad);
+        }, function (parts) {
+            var albums = [];
+            var i;
+            for (i = 0; i < parts.length; i++) {
+                albums = albums.concat(
+                    (parts[i].albumList2 && parts[i].albumList2.album) || []);
+            }
+            if (parts.length > 1) {
+                albums.sort(function (a, b) {
+                    return String(b.created || '').localeCompare(String(a.created || ''));
+                });
+                section.exhausted = true;
+            }
+            receive(albums.slice(0, PAGE_SIZE));
+        }, fail);
     }
 
     /*
@@ -1184,19 +1243,24 @@
         seq = ++state.artists.seq;
         setStatus('Loading artists ...', false);
 
-        state.client.getArtists(function (response) {
-            var buckets = (response.artists && response.artists.index) || [];
+        fanOut(function (folder, ok, bad) {
+            state.client.getArtists(folder, ok, bad);
+        }, function (parts) {
             var items = [];
-            var i, j, bucket, list;
+            var i, j, k, buckets, bucket, list;
 
             if (seq !== state.artists.seq) {
                 return;
             }
-            for (i = 0; i < buckets.length; i++) {
-                bucket = buckets[i];
-                list = (bucket && bucket.artist) || [];
-                for (j = 0; j < list.length; j++) {
-                    items.push(list[j]);
+            /* getArtists is not paged: every library answers in full, then merge. */
+            for (k = 0; k < parts.length; k++) {
+                buckets = (parts[k].artists && parts[k].artists.index) || [];
+                for (i = 0; i < buckets.length; i++) {
+                    bucket = buckets[i];
+                    list = (bucket && bucket.artist) || [];
+                    for (j = 0; j < list.length; j++) {
+                        items.push(list[j]);
+                    }
                 }
             }
             items.sort(compareArtists);
@@ -1535,128 +1599,339 @@
     /* ---------- Albums (the whole library) ---------- */
 
     /*
-     * The Albums tab is a plain vertical list of every album on the server,
-     * the way the Playlists tab lists playlists and the Artists tab lists
-     * artists — the browse screens list things, the home screen shows rows.
+     * The Albums tab is the whole library, in the sort the user picked, in one
+     * of two shapes: a vertical list (the same row markup as Playlists) or a
+     * wrapped card grid.
      *
-     * `getAlbumList2` takes a size and an offset, so the list pages: 100 at a
-     * time, the next page when the D-pad reaches the last row. A short page
-     * marks the list exhausted. Rows share the playlist row markup and CSS
-     * (`.playlist`, `.playlist-art`, ...): it is the generic list-row shape.
+     * Sorting is the server's job — `getAlbumList2?type=` — so paging stays
+     * exact and nothing is re-sorted in memory. The four types are A-Z
+     * (`alphabeticalByName`), by artist, recently added (`newest`) and most
+     * played (`highest`).
+     *
+     * Libraries. A server can expose several music folders and Subsonic
+     * narrows a listing to one `musicFolderId` at a time, so each enabled
+     * library gets its own paged stream (`state.albums.sources`) and the list
+     * is a k-way merge of their heads (`compareAlbums`). That keeps the merged
+     * order the same as the order the server produced for every sort, instead
+     * of sorting a window in memory. With every library on there is a single
+     * unfiltered stream, exactly as before.
      */
     var ALBUM_PAGE = 100;
+    var ALBUM_SORT_KEY = 'subtizen.albumsort';
+    var ALBUM_VIEW_KEY = 'subtizen.albumview';
 
-    /* A new connection means a new library: drop the pages of the previous one. */
-    function resetAlbums() {
-        state.albums.seq++;
-        state.albums.items = [];
-        state.albums.offset = 0;
-        state.albums.exhausted = false;
-        state.albums.loading = false;
-        state.albums.loaded = false;
-        el.albumList.innerHTML = '';
+    var ALBUM_SORTS = {
+        alpha: { type: 'alphabeticalByName', label: 'A-Z' },
+        artist: { type: 'alphabeticalByArtist', label: 'Artist' },
+        newest: { type: 'newest', label: 'Recently added' },
+        highest: { type: 'highest', label: 'Most played' }
+    };
+    var ALBUM_SORT_ORDER = ['alpha', 'artist', 'newest', 'highest'];
+
+    function albumCmp(x, y) {
+        return x < y ? -1 : (x > y ? 1 : 0);
     }
 
-    function albumRows() {
-        return visible(el.albumList.querySelectorAll('.playlist'));
+    function albumName(item) {
+        return String(item.name || '').toLowerCase();
     }
 
-    function loadAlbums() {
-        var st = state.albums;
-        var seq;
+    function albumListType() {
+        return ALBUM_SORTS[state.albums.sort].type;
+    }
 
-        if (!state.client || st.loading || st.exhausted) {
-            return;
+    /* Merge order, matching the type the streams were asked for. */
+    function compareAlbums(a, b) {
+        var byName = albumCmp(albumName(a), albumName(b));
+        if (state.albums.sort === 'artist') {
+            return albumCmp(String(a.artist || '').toLowerCase(),
+                String(b.artist || '').toLowerCase()) || byName;
         }
-        st.loading = true;
-        seq = ++st.seq;
-        setStatus('Loading albums ...', false);
+        if (state.albums.sort === 'newest') {
+            return albumCmp(String(b.created || ''), String(a.created || '')) || byName;
+        }
+        if (state.albums.sort === 'highest') {
+            return ((b.playCount || 0) - (a.playCount || 0)) || byName;
+        }
+        return byName;
+    }
 
-        state.client.getAlbumList('alphabeticalByName', ALBUM_PAGE, st.offset,
+    /* One paged stream per enabled library; a new connection, sort or filter starts over. */
+    function resetAlbums() {
+        var st = state.albums;
+        var folders = folderList();
+        var i;
+
+        st.seq++;
+        st.items = [];
+        st.sources = [];
+        st.exhausted = false;
+        st.filling = false;
+        for (i = 0; i < folders.length; i++) {
+            st.sources.push({ folder: folders[i], buffer: [], offset: 0, exhausted: false });
+        }
+        if (el.albumList) {
+            el.albumList.innerHTML = '';
+        }
+    }
+
+    function fetchAlbumPage(source, seq, size, onDone, onFail, reportFail) {
+        state.client.getAlbumList(albumListType(), size, source.offset, source.folder,
             function (response) {
-                var items = (response.albumList2 && response.albumList2.album) || [];
-                var from = st.items.length;
+                var items;
 
-                if (seq !== st.seq) {
+                if (seq !== state.albums.seq) {
                     return;
                 }
-                st.loading = false;
-                if (items.length < ALBUM_PAGE) {
-                    st.exhausted = true;
+                items = (response.albumList2 && response.albumList2.album) || [];
+                if (items.length < size) {
+                    source.exhausted = true;
                 }
-                st.offset += items.length;
-                st.items = st.items.concat(items);
-                renderAlbums(items, from);
-                setStatus(st.items.length + ' album(s).', false);
-                /*
-                 * The first page lands after `show()` ran, so its focusFirst()
-                 * had nothing to land on. Put the D-pad on the first album now.
-                 */
-                if (from === 0 && activeScreenId() === 'screen-albums') {
-                    focusFirst();
-                }
+                source.offset += items.length;
+                source.buffer = source.buffer.concat(items);
+                onDone();
             }, function (err) {
-                if (seq !== st.seq) {
+                if (seq !== state.albums.seq) {
                     return;
                 }
-                st.loading = false;
-                setStatus('Could not load albums: ' + err.message, true);
+                /* A library that errors is skipped rather than retried forever. */
+                source.exhausted = true;
+                reportFail(err);
+                onFail();
             });
     }
 
     /*
-     * Append a page. `insertAdjacentHTML` rather than `innerHTML +=`, which
-     * re-parses the list and destroys the focused row mid-walk.
+     * Fill the next page: ask every stream whose buffer is empty for its next
+     * page, then merge their heads. `st.filling` keeps one merge in flight at a
+     * time, so two keypresses at the end of the list cannot double-page it.
      */
-    function renderAlbums(items, from) {
-        var html = [];
-        var i, item, art, year;
+    function fillAlbums() {
+        var st = state.albums;
+        var seq = st.seq;
+        var waiting = 0;
+        var failed = null;
+        var i, s;
 
-        if (!items.length) {
-            if (!from) {
-                el.albumList.innerHTML =
-                    '<li class="empty">No albums on this server.</li>';
-            }
+        if (!state.client || st.filling || st.exhausted) {
             return;
         }
+        st.filling = true;
+
+        function emit() {
+            var out = [];
+            var best, j, head;
+
+            if (failed) {
+                st.filling = false;
+                setStatus('Could not load albums: ' + failed.message, true);
+                return;
+            }
+            while (out.length < ALBUM_PAGE) {
+                best = -1;
+                for (j = 0; j < st.sources.length; j++) {
+                    head = st.sources[j];
+                    if (!head.buffer.length) {
+                        continue;
+                    }
+                    if (best < 0 || compareAlbums(head.buffer[0], st.sources[best].buffer[0]) < 0) {
+                        best = j;
+                    }
+                }
+                if (best < 0) {
+                    break;
+                }
+                out.push(st.sources[best].buffer.shift());
+            }
+            st.filling = false;
+            if (!out.length) {
+                /* Every stream is dry: the library (or the filter) ends here. */
+                st.exhausted = true;
+                if (!st.items.length) {
+                    renderAlbums();
+                }
+                return;
+            }
+            appendAlbums(out, st.items.length);
+            st.items = st.items.concat(out);
+            setStatus(st.items.length + ' album(s).', false);
+            if (st.items.length === out.length) {
+                /* The first page landed after show() ran: give the D-pad a row. */
+                focusFirst();
+            }
+        }
+
+        function done() {
+            waiting--;
+            if (waiting > 0 || seq !== st.seq) {
+                return;
+            }
+            emit();
+        }
+
+        for (i = 0; i < st.sources.length; i++) {
+            s = st.sources[i];
+            if (s.buffer.length || s.exhausted) {
+                continue;
+            }
+            waiting++;
+            fetchAlbumPage(s, seq, ALBUM_PAGE, done, done, function (err) {
+                if (!failed) {
+                    failed = err;
+                }
+            });
+        }
+        if (!waiting) {
+            emit();
+        }
+    }
+
+    function albumRowHtml(item, index) {
+        var year = item.year ? String(item.year) : '';
+        var art = item.coverArt ?
+            '<span class="playlist-art">' +
+                artLayer(state.client.coverArtUrl(item.coverArt, 144)) + '</span>' :
+            '<span class="playlist-art empty"></span>';
+
+        return '<li class="playlist" data-list="albums" data-index="' + index + '"' +
+            ' data-id="' + escapeHtml(item.id || '') + '" tabindex="0">' +
+            art +
+            '<span class="playlist-text">' +
+                '<span class="playlist-name">' + escapeHtml(item.name) + '</span>' +
+                '<span class="playlist-sub">' + escapeHtml(item.artist || '') + '</span>' +
+            '</span>' +
+            '<span class="playlist-count">' + escapeHtml(year) + '</span>' +
+        '</li>';
+    }
+
+    function albumCardHtml(item, index) {
+        var art = item.coverArt ?
+            '<span class="art">' +
+                artLayer(state.client.coverArtUrl(item.coverArt, CARD_ART_SIZE)) + '</span>' :
+            '<span class="art-fallback">&#9835;</span>';
+
+        return '<li class="card" data-list="albums" data-index="' + index + '"' +
+            ' data-id="' + escapeHtml(item.id || '') + '"' +
+            ' data-title="' + escapeHtml(item.name) + '" tabindex="0">' +
+            art +
+            '<span class="body">' +
+                '<span class="card-title">' + escapeHtml(item.name) + '</span>' +
+                '<span class="card-sub">' + escapeHtml(item.artist || '') + '</span>' +
+            '</span>' +
+        '</li>';
+    }
+
+    /* Append a page. `insertAdjacentHTML`, never `innerHTML +=` (that kills the focused row). */
+    function appendAlbums(items, from) {
+        var html = [];
+        var i;
 
         for (i = 0; i < items.length; i++) {
-            item = items[i];
-            year = item.year ? String(item.year) : '';
-            art = item.coverArt ?
-                '<span class="playlist-art">' +
-                    artLayer(state.client.coverArtUrl(item.coverArt, 144)) + '</span>' :
-                '<span class="playlist-art empty"></span>';
-
-            html.push(
-                '<li class="playlist" data-list="albums" data-index="' + (from + i) + '"' +
-                    ' data-id="' + escapeHtml(item.id || '') + '" tabindex="0">' +
-                    art +
-                    '<span class="playlist-text">' +
-                        '<span class="playlist-name">' +
-                            escapeHtml(item.name) + '</span>' +
-                        '<span class="playlist-sub">' +
-                            escapeHtml(item.artist || '') + '</span>' +
-                    '</span>' +
-                    '<span class="playlist-count">' + escapeHtml(year) + '</span>' +
-                '</li>'
-            );
+            html.push(state.albums.view === 'grid' ?
+                albumCardHtml(items[i], from + i) : albumRowHtml(items[i], from + i));
         }
-
-        if (from) {
-            el.albumList.insertAdjacentHTML('beforeend', html.join(''));
-        } else {
-            el.albumList.innerHTML = html.join('');
+        if (!html.length) {
+            return;
         }
+        if (!from) {
+            /* A first page replaces the previous rows (and the empty message). */
+            el.albumList.innerHTML = '';
+            el.albumList.className =
+                state.albums.view === 'grid' ? 'grid album-grid' : 'playlist-list';
+        }
+        el.albumList.insertAdjacentHTML('beforeend', html.join(''));
         fadeInArt(el.albumList);
     }
 
-    function activateAlbumRow(node) {
+    /* Full rebuild: the view or sort changed, or there is nothing to show. */
+    function renderAlbums() {
+        var st = state.albums;
+        var html = [];
+        var i;
+
+        el.albumList.className = st.view === 'grid' ? 'grid album-grid' : 'playlist-list';
+        if (!st.items.length) {
+            el.albumList.innerHTML =
+                '<li class="empty">No albums on this server.</li>';
+            return;
+        }
+        for (i = 0; i < st.items.length; i++) {
+            html.push(st.view === 'grid' ?
+                albumCardHtml(st.items[i], i) : albumRowHtml(st.items[i], i));
+        }
+        el.albumList.innerHTML = html.join('');
+        fadeInArt(el.albumList);
+    }
+
+    function albumRows() {
+        return visible(el.albumList.querySelectorAll(
+            state.albums.view === 'grid' ? '.card' : '.playlist'));
+    }
+
+    function activateAlbum(node) {
         var item = state.albums.items[parseInt(node.getAttribute('data-index'), 10)];
         if (item) {
             /* Back from the album returns to this list, not to the home screen. */
             openAlbum(item, 'screen-albums', node);
         }
+    }
+
+    /* ---------- Albums: sort and view ---------- */
+
+    function albumControls() {
+        return visible(document.querySelectorAll('#album-controls .album-control'));
+    }
+
+    function renderAlbumControls() {
+        $('album-sort-value').innerHTML = escapeHtml(ALBUM_SORTS[state.albums.sort].label);
+        $('album-view-value').innerHTML = state.albums.view === 'grid' ? 'Grid' : 'List';
+    }
+
+    function savePref(key, value) {
+        try {
+            global.localStorage.setItem(key, value);
+        } catch (e) {
+            /* localStorage may be unavailable; non-fatal */
+        }
+    }
+
+    function loadPref(key) {
+        try {
+            return global.localStorage.getItem(key);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /*
+     * A sort change re-asks the server (the streams are in the old order), a
+     * view change only re-renders what is already loaded.
+     */
+    function loadAlbumPrefs() {
+        var sort = loadPref(ALBUM_SORT_KEY);
+
+        state.albums.sort = ALBUM_SORTS[sort] ? sort : 'alpha';
+        state.albums.view = loadPref(ALBUM_VIEW_KEY) === 'grid' ? 'grid' : 'list';
+    }
+
+    function cycleAlbumSort() {
+        var at = ALBUM_SORT_ORDER.indexOf(state.albums.sort);
+
+        state.albums.sort = ALBUM_SORT_ORDER[(at + 1) % ALBUM_SORT_ORDER.length];
+        savePref(ALBUM_SORT_KEY, state.albums.sort);
+        renderAlbumControls();
+        resetAlbums();
+        renderAlbums();
+        fillAlbums();
+        setStatus('Sorted by ' + ALBUM_SORTS[state.albums.sort].label + '.', false);
+    }
+
+    function toggleAlbumView() {
+        state.albums.view = state.albums.view === 'grid' ? 'list' : 'grid';
+        savePref(ALBUM_VIEW_KEY, state.albums.view);
+        renderAlbumControls();
+        renderAlbums();
+        focusFirst();
     }
 
     /* ---------- Search ---------- */
@@ -1800,15 +2075,22 @@
         seq = state.search.seq;
         setStatus('Searching for \u201c' + query + '\u201d ...', false);
 
-        state.client.search3(query, function (response) {
-            var result = response.searchResult3 || {};
-            var albums = result.album || [];
-            var songs = result.song || [];
+        fanOut(function (folder, ok, bad) {
+            state.client.search3(query, folder, ok, bad);
+        }, function (parts) {
             var items = [];
-            var i;
+            var albums = [];
+            var songs = [];
+            var result, i, k;
 
             if (seq !== state.search.seq) {
                 return;
+            }
+            /* Albums first, then songs, as one merged set across the libraries. */
+            for (k = 0; k < parts.length; k++) {
+                result = parts[k].searchResult3 || {};
+                albums = albums.concat(result.album || []);
+                songs = songs.concat(result.song || []);
             }
             for (i = 0; i < albums.length; i++) {
                 items.push({ kind: 'album', data: albums[i] });
@@ -2972,11 +3254,19 @@
         while (prev && prev.nodeType !== 1) {
             prev = prev.previousElementSibling;
         }
+        /* The Albums tab keeps its sort/view controls between title and list. */
+        while (prev && prev.className && prev.className.indexOf('album-controls') >= 0) {
+            prev = prev.previousElementSibling;
+        }
         if (!prev || !prev.className) {
             return null;
         }
         if (prev.className.indexOf('section-title') < 0 &&
                 prev.className.indexOf('detail-head') < 0) {
+            return null;
+        }
+        if (list.className.indexOf('album-grid') >= 0) {
+            /* A wrapped grid scrolls card by card; the header is not a step away. */
             return null;
         }
         if (list.className.indexOf('grid') < 0 && list.firstElementChild !== node) {
@@ -3478,6 +3768,37 @@
      * The Albums screen is the same vertical list, plus paging: Down on the
      * last row asks for the next page instead of stopping.
      */
+    /*
+     * Above the album rows are the sort and view controls, above those the nav
+     * bar. Down at the last row asks for the next page.
+     */
+    function focusAlbumControls() {
+        var controls = albumControls();
+        if (controls.length) {
+            focusNode(controls[0]);
+            return true;
+        }
+        return false;
+    }
+
+    function moveAlbumControl(delta) {
+        var controls = albumControls();
+        var index = indexIn(controls, document.activeElement);
+        var target;
+
+        if (!controls.length) {
+            return;
+        }
+        if (index < 0) {
+            focusNode(controls[0]);
+            return;
+        }
+        target = index + delta;
+        if (target >= 0 && target < controls.length) {
+            focusNode(controls[target]);
+        }
+    }
+
     function moveAlbumList(delta) {
         var next = neighbourRow(document.activeElement, el.albumList, delta);
         var rows, index, target;
@@ -3488,10 +3809,11 @@
         }
         if (next === null) {
             if (delta < 0) {
-                /* Above the first album is the nav bar. */
-                focusNav();
+                if (!focusAlbumControls()) {
+                    focusNav();
+                }
             } else {
-                loadAlbums();
+                fillAlbums();
             }
             return;
         }
@@ -3508,11 +3830,68 @@
         target = index + delta;
         if (target >= 0 && target < rows.length) {
             focusNode(rows[target]);
+            if (delta > 0 && target >= rows.length - 6) {
+                fillAlbums();
+            }
         } else if (delta < 0) {
-            /* Above the first album is the nav bar. */
-            focusNav();
+            if (!focusAlbumControls()) {
+                focusNav();
+            }
         } else {
-            loadAlbums();
+            fillAlbums();
+        }
+    }
+
+    /*
+     * Grid view is a wrapped row of cards, so Up/Down step a measured row and
+     * the edges hand off to the controls (up) or the next page (down).
+     */
+    function moveAlbumGrid(delta) {
+        var cards = albumRows();
+        var index = indexIn(cards, document.activeElement);
+        var perRow, target;
+
+        if (!cards.length) {
+            return;
+        }
+        if (index < 0) {
+            focusNode(cards[0]);
+            return;
+        }
+        perRow = cardsPerRow(cards);
+        target = index + delta * perRow;
+        if (target < 0) {
+            if (!focusAlbumControls()) {
+                focusNav();
+            }
+            return;
+        }
+        if (target >= cards.length) {
+            /* The next row is not loaded yet: fetch it, the next press moves. */
+            fillAlbums();
+            return;
+        }
+        focusNode(cards[target]);
+        if (delta > 0 && target >= cards.length - perRow * 2) {
+            fillAlbums();
+        }
+    }
+
+    function moveAlbumCard(delta) {
+        var cards = albumRows();
+        var index = indexIn(cards, document.activeElement);
+        var target;
+
+        if (index < 0) {
+            focusNode(cards[0]);
+            return;
+        }
+        target = index + delta;
+        if (target >= 0 && target < cards.length) {
+            focusNode(cards[target]);
+            if (delta > 0 && target >= cards.length - 6) {
+                fillAlbums();
+            }
         }
     }
 
@@ -3781,7 +4160,7 @@
         document.addEventListener('keydown', function (event) {
             var key = event.keyCode;
             var target = document.activeElement;
-            var cards, next, rowsQ, idxQ, rowsS, idxS;
+            var cards, next, rowsQ, idxQ, rowsS, idxS, isControl, isCard;
 
             /*
              * A list handler already acted on this keypress. Activating a card
@@ -4042,17 +4421,52 @@
             }
 
             /*
-             * The Albums screen is a vertical list of the whole library:
-             * Up/Down walk it (paging at the end), Enter opens the focused
-             * album, Back returns to the home screen.
+             * The Albums screen is the whole library: two controls (sort, view)
+             * above a list or a wrapped grid. Down from a control enters the
+             * albums, Up from the first row goes back to the controls and Up
+             * again to the nav bar. Enter opens the focused album.
              */
             if ($('screen-albums').className.indexOf('active') >= 0) {
+                isControl = !!(target && target.className &&
+                    target.className.indexOf('album-control') >= 0);
+                isCard = state.albums.view === 'grid' &&
+                    !!(target && target.className.indexOf('card') >= 0);
+                if (isControl) {
+                    if (key === 37 || key === 39) {
+                        event.preventDefault();
+                        moveAlbumControl(key === 39 ? 1 : -1);
+                    } else if (key === 13 || key === 29443) {
+                        event.preventDefault();
+                        target.click();
+                    } else if (key === 38) {
+                        event.preventDefault();
+                        focusNav();
+                    } else if (key === 40) {
+                        event.preventDefault();
+                        if (state.albums.view === 'grid') {
+                            moveAlbumGrid(1);
+                        } else {
+                            moveAlbumList(1);
+                        }
+                    } else if (key === 10009 || key === 461) {
+                        event.preventDefault();
+                        focusNav();
+                    }
+                    return;
+                }
                 if (key === 38 || key === 40) {
                     event.preventDefault();
-                    moveAlbumList(key === 40 ? 1 : -1);
+                    if (state.albums.view === 'grid') {
+                        moveAlbumGrid(key === 40 ? 1 : -1);
+                    } else {
+                        moveAlbumList(key === 40 ? 1 : -1);
+                    }
                 } else if (key === 37 || key === 39) {
-                    /* Left/Right only mean something on the nav bar. */
-                    if (target && target.className.indexOf('tab') >= 0) {
+                    if (isCard) {
+                        event.preventDefault();
+                        moveAlbumCard(key === 39 ? 1 : -1);
+                    } else if (target && target.className.indexOf('tab') >= 0) {
+                        /* Left/Right only mean something on the nav bar here. */
                         event.preventDefault();
                         moveNav(key === 39 ? 1 : -1);
                     }
@@ -4808,8 +5222,11 @@
                     }
                 } else if (tab === 'albums') {
                     if (state.client) {
+                        if (!state.albums.sources.length) {
+                            resetAlbums();
+                        }
                         show('screen-albums');
-                        loadAlbums();
+                        fillAlbums();
                     }
                 } else if (tab === 'artists') {
                     if (state.client) {
@@ -4907,6 +5324,7 @@
         }
         state.prefsReturn = activeScreenId();
         renderPrefs();
+        loadFolders();
         show('screen-settings');
     }
 
@@ -4924,7 +5342,12 @@
     }
 
     function settingsRows() {
-        return visible(document.querySelectorAll('#settings-list .setting-row'));
+        return visible(document.querySelectorAll('#screen-settings .setting-row'));
+    }
+
+    function bindAlbumControls() {
+        $('btn-album-sort').addEventListener('click', cycleAlbumSort, false);
+        $('btn-album-view').addEventListener('click', toggleAlbumView, false);
     }
 
     function bindPrefs() {
@@ -4935,6 +5358,223 @@
         $('setting-airplay').addEventListener('click', function () {
             togglePref('airplay');
         }, false);
+        /* The library rows are rebuilt whenever the folder list arrives, so the
+           click is delegated to the list rather than bound per row. */
+        $('library-list').addEventListener('click', function (event) {
+            var node = event.target;
+            while (node && node !== this && !node.getAttribute('data-folder')) {
+                node = node.parentNode;
+            }
+            if (node && node !== this) {
+                toggleLibrary(node.getAttribute('data-folder'));
+            }
+        }, false);
+    }
+
+    /* ---------- Libraries (the server's music folders) ---------- */
+
+    var LIBRARIES_KEY = 'subtizen.libraries';
+
+    /*
+     * Subsonic can only narrow a request to one music folder at a time, so a
+     * subset of libraries means one request per library, merged by the caller
+     * (see the Albums module and `fanOut`). Returning every library is cheaper
+     * as a single unfiltered request, and that is the common case.
+     */
+    function folderList() {
+        var items = state.folders.items;
+        var enabled = [];
+        var i, id;
+
+        if (!items.length) {
+            return [null];
+        }
+        for (i = 0; i < items.length; i++) {
+            id = String(items[i].id);
+            if (state.folders.enabled[id] !== false) {
+                enabled.push(id);
+            }
+        }
+        if (enabled.length === 0 || enabled.length === items.length) {
+            return [null];
+        }
+        return enabled;
+    }
+
+    /*
+     * Run `one(folder, ok, fail)` for every enabled library and hand the
+     * successful responses to `combine`. With all libraries on this is a single
+     * unfiltered request. A library that errors is skipped: one bad folder must
+     * not empty a screen.
+     */
+    function fanOut(one, combine, onFail) {
+        var folders = folderList();
+        var parts = [];
+        var waiting = folders.length;
+        var failed = 0;
+        var lastError = null;
+
+        function done() {
+            waiting--;
+            if (waiting > 0) {
+                return;
+            }
+            if (!parts.length && failed) {
+                onFail(lastError);
+                return;
+            }
+            combine(parts);
+        }
+
+        if (!folders.length) {
+            onFail(new Error('no libraries enabled'));
+            return;
+        }
+
+        function run(folder) {
+            one(folder, function (part) {
+                parts.push(part || {});
+                done();
+            }, function (err) {
+                failed++;
+                lastError = err;
+                done();
+            });
+        }
+
+        /* One call per library, so an early reply cannot overwrite the last. */
+        if (folders.length === 1) {
+            run(folders[0]);
+            return;
+        }
+        for (var i = 0; i < folders.length; i++) {
+            run(folders[i]);
+        }
+    }
+
+    function saveLibraries() {
+        try {
+            global.localStorage.setItem(LIBRARIES_KEY, JSON.stringify(state.folders.enabled));
+        } catch (e) {
+            /* localStorage may be unavailable; non-fatal */
+        }
+    }
+
+    function loadLibraries() {
+        var raw, map;
+        try {
+            raw = global.localStorage.getItem(LIBRARIES_KEY);
+            map = raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            map = {};
+        }
+        state.folders.enabled = (map && typeof map === 'object') ? map : {};
+    }
+
+    /*
+     * Sampled once per connection. A server that does not answer (an old
+     * Subsonic without folders, an offline bridge) simply means "no filter":
+     * the app must not lose the library over a missing setting.
+     */
+    function loadFolders(onDone) {
+        var st = state.folders;
+
+        if (!state.client || st.loading) {
+            if (onDone) {
+                onDone();
+            }
+            return;
+        }
+        if (st.loaded) {
+            renderLibraries();
+            if (onDone) {
+                onDone();
+            }
+            return;
+        }
+        st.loading = true;
+        state.client.getMusicFolders(function (response) {
+            st.items = (response.musicFolders && response.musicFolders.musicFolder) || [];
+            st.loaded = true;
+            st.loading = false;
+            renderLibraries();
+            if (onDone) {
+                onDone();
+            }
+        }, function () {
+            st.loaded = true;
+            st.loading = false;
+            renderLibraries();
+            if (onDone) {
+                onDone();
+            }
+        });
+    }
+
+    function renderLibraries() {
+        var st = state.folders;
+        var html = [];
+        var i, id, on;
+
+        if (!st.items.length) {
+            $('library-block').className = 'hidden';
+            $('library-list').innerHTML = '';
+            return;
+        }
+        $('library-block').className = '';
+        for (i = 0; i < st.items.length; i++) {
+            id = String(st.items[i].id);
+            on = st.enabled[id] !== false;
+            html.push(
+                '<li><button class="setting-row" data-folder="' + escapeHtml(id) + '">' +
+                    '<span class="setting-label">' +
+                        escapeHtml(st.items[i].name || ('Library ' + id)) + '</span>' +
+                    '<span class="setting-value">' + (on ? 'On' : 'Off') + '</span>' +
+                '</button></li>'
+            );
+        }
+        $('library-list').innerHTML = html.join('');
+    }
+
+    /*
+     * Turning a library off re-filters everything that lists music. The last
+     * one cannot be turned off: an empty app is not a setting.
+     */
+    function toggleLibrary(id) {
+        var st = state.folders;
+        var on = st.enabled[id] !== false;
+        var enabled = 0;
+        var i;
+
+        for (i = 0; i < st.items.length; i++) {
+            if (st.enabled[String(st.items[i].id)] !== false) {
+                enabled++;
+            }
+        }
+        if (on && enabled <= 1) {
+            setStatus('Keep at least one library on.', true);
+            return;
+        }
+        st.enabled[id] = !on;
+        saveLibraries();
+        renderLibraries();
+        refreshLibraryContent();
+        setStatus('Libraries: ' + enabled + ' on.', false);
+    }
+
+    /* Re-read everything that is filtered by library, without leaving this screen. */
+    function refreshLibraryContent() {
+        resetAlbums();
+        state.homeLoadedAt = 0;
+        state.artists.loaded = false;
+        if (!state.client) {
+            return;
+        }
+        loadHome(true);
+        if (activeScreenId() === 'screen-albums') {
+            renderAlbums();
+            fillAlbums();
+        }
     }
 
     /* ---------- Theme ---------- */
@@ -5082,13 +5722,14 @@
         bindList(el.artistList, activateArtist);
         bindList(el.artistAlbums, activateCard);
         bindList(el.playlistList, activatePlaylist);
-        bindList(el.albumList, activateAlbumRow);
+        bindList(el.albumList, activateAlbum);
         bindList(el.playlistSongs, function (node) {
             playIndex(indexOfNode(node));
         });
         bindArtistIndex();
         bindTabs();
         bindPrefs();
+        bindAlbumControls();
         bindRemote();
         bindMediaKeys();
         bindNumberKeys();
@@ -5097,6 +5738,9 @@
         loadTheme();
         loadAirplayTab();
         renderPrefs();
+        loadLibraries();
+        loadAlbumPrefs();
+        renderAlbumControls();
 
         var saved = loadConnection();
         if (saved && saved.url && saved.user && saved.pass) {

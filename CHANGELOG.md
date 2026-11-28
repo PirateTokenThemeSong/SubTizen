@@ -3,8 +3,14 @@
 ## Unreleased
 
 ### Added
-- **Albums tab.** The whole library A–Z in its own tab, a vertical list like Artists and
-  Playlists, 100 rows a page; Enter opens the album and Back returns to the row you left.
+- **Albums tab.** The whole library in its own tab, 100 rows a page; Enter opens the album and
+  Back returns to the row you left.
+- **Sort and view** on the Albums tab: A-Z, Artist, Recently added or Most played (the server does
+  the sorting, so paging stays exact), in a list or a grid of covers. Both are remembered.
+- **Libraries.** The settings screen lists every music folder the server exposes, each with an
+  on/off switch, and everything that lists music obeys it: with a subset on, the app asks each
+  library and merges (the album list keeps the sort order across them). The last one cannot be
+  switched off.
 - A settings screen behind the gear in the nav bar: **Theme** (Dark / Light) and **Show AirPlay
   tab**, for a TV that never casts.
 - A home-shaped skeleton screen while a saved connection loads its library, so the connect form

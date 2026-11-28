@@ -1057,6 +1057,84 @@ body.dark .settings-hint {
     color: #9a9aa8;
 }
 
+.settings-heading {
+    margin-top: 40px;
+    font-size: 30px;
+}
+
+/* ---------- Albums: sort and view controls ---------- */
+
+/*
+ * Two pill buttons above the album list. They are the only controls on a
+ * browse screen, so they stay plain: Enter flips the focused one (the sort
+ * cycles, the view toggles), Left/Right walk between them.
+ */
+.album-controls {
+    margin: 0 0 20px;
+    font-size: 0;
+}
+
+.album-control {
+    display: inline-block;
+    height: 64px;
+    line-height: 64px;
+    margin-right: 14px;
+    padding: 0 26px;
+    border: 0;
+    border-radius: 32px;
+    background: rgba(255, 255, 255, 0.5);
+    color: #17263d;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+}
+
+.album-control:focus {
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.9), 0 8px 22px rgba(23, 38, 61, 0.3);
+}
+
+.album-control-label {
+    margin-right: 10px;
+    font-weight: 500;
+    color: #6b6d7c;
+}
+
+body.dark .album-control {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f2f2f7;
+}
+
+body.dark .album-control:focus {
+    background: rgba(255, 255, 255, 0.22);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 8px 22px rgba(0, 0, 0, 0.6);
+}
+
+body.dark .album-control-label {
+    color: #b9b9c6;
+}
+
+/*
+ * Grid view of the Albums tab: the card markup of the home rows, wrapped
+ * instead of one shelf per section. `.grid` already carries the flex row and
+ * the 300 px card basis; wrapping and dropping the shelf's horizontal scroll
+ * padding is all it takes. Cards keep 26 px gutters and gain the space under
+ * the title block themselves.
+ */
+.album-grid {
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 0 0 18px;
+    margin: 0;
+}
+
+.album-grid .card {
+    margin-bottom: 26px;
+}
+
 /* ---------- Transport ---------- */
 
 #transport {

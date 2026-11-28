@@ -119,6 +119,16 @@
                 <span class="setting-value" id="setting-airplay-value">On</span>
             </button></li>
         </ul>
+
+        <!--
+          One row per music folder the server announces, filled in by JS and
+          hidden while the list is unknown. Turning one off re-filters the
+          albums, artists and search; the last one cannot be turned off.
+        -->
+        <div id="library-block" class="hidden">
+            <h2 class="section-title settings-heading">Libraries</h2>
+            <ul class="settings-list" id="library-list"></ul>
+        </div>
         <p class="settings-hint">Enter or Left/Right changes a setting. Back returns.</p>
     </section>
 
@@ -139,9 +149,19 @@
         <p id="home-empty" class="empty hidden">Nothing to show yet. Play something, or check the server.</p>
     </section>
 
-    <!-- Albums (the whole library, A-Z) -->
+    <!-- Albums (the whole library, sorted and in a list or a grid) -->
     <section id="screen-albums" class="screen">
         <h2 class="section-title">Albums</h2>
+        <div class="album-controls" id="album-controls">
+            <button class="album-control" id="btn-album-sort">
+                <span class="album-control-label">Sort</span>
+                <span class="album-control-value" id="album-sort-value">A-Z</span>
+            </button>
+            <button class="album-control" id="btn-album-view">
+                <span class="album-control-label">View</span>
+                <span class="album-control-value" id="album-view-value">List</span>
+            </button>
+        </div>
         <ul id="album-list" class="playlist-list"></ul>
     </section>
 
