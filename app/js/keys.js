@@ -51,7 +51,15 @@
         MEDIA_PREV_ALT2: 412,
 
         NUM_0: 48,
-        NUM_9: 57
+        NUM_9: 57,
+
+        /*
+         * Channel keys. Every Samsung remote has them and nothing in the app
+         * used to ask for them; the codes are the common ones, and like the
+         * media keys a model may report something else, so dispatch is by name.
+         */
+        CHANNEL_UP: 427,
+        CHANNEL_DOWN: 428
     };
 
     /*
@@ -71,6 +79,14 @@
     ];
 
     var NUMBER_KEY_NAMES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+    /*
+     * The two channel buttons. Registering them is what stops the TV from
+     * acting on them (changing channel, or showing its own channel banner), so
+     * an app that wants them must ask for them explicitly. Not every set hands
+     * them over; `supports()` reports what the device said.
+     */
+    var CHANNEL_KEY_NAMES = ['ChannelUp', 'ChannelDown'];
 
     /* name -> code, filled in from the device during registerAll(). */
     var codeByName = {};
@@ -134,8 +150,16 @@
         for (i = 0; i < NUMBER_KEY_NAMES.length; i++) {
             registerOne(mgr, NUMBER_KEY_NAMES[i]);
         }
+        for (i = 0; i < CHANNEL_KEY_NAMES.length; i++) {
+            registerOne(mgr, CHANNEL_KEY_NAMES[i]);
+        }
 
         return true;
+    }
+
+    /* Did the device report this key name? Used by the on-screen diagnostic. */
+    function supports(name) {
+        return codeByName.hasOwnProperty(name);
     }
 
     /*
@@ -203,6 +227,8 @@
         registerAll: registerAll,
         codeFor: codeFor,
         nameForCode: nameForCode,
+        supports: supports,
+        channelKeyNames: CHANNEL_KEY_NAMES,
         registerWhenReady: registerWhenReady,
         bindLifecycle: bindLifecycle,
         isNumberKey: isNumberKey,

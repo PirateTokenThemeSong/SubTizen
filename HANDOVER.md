@@ -362,12 +362,26 @@ fast-forward/rewind, or as the older `KEY_NEXT`/`KEY_PREVIOUS` codes, rather tha
 `MediaTrackNext`/`MediaTrackPrevious`. `KEYS` therefore carries `MEDIA_NEXT_ALT` (10255) and
 `MEDIA_PREV_ALT` (10256) as aliases, and `mediaAction()` maps them to `next`/`prev`.
 
+### Channel buttons
+
+Every Samsung remote carries Channel Up/Down, and the TV keeps them for itself unless the app asks
+for them: unregistered, they change channel (or raise the TV's own banner) and the page never sees a
+keydown. `keys.js` therefore registers `ChannelUp` / `ChannelDown` next to the media keys, by name
+(code 427/428 are only fallbacks — the name is what dispatch uses). Some sets do not hand them over at
+all, which `RemoteKeys.supports(name)` reports from `getSupportedKeys()`; the on-screen diagnostic
+prints exactly that (below), so a TV that refuses them is visible instead of mysterious.
+
+Nothing is bound to them yet: they are registered and delivered, and the handler that maps them lives
+with the rest of the keys in `bindRemote()`.
+
 ### On-screen key diagnostic
 
 A TV has no readable console, so the app can show the codes on screen instead. **Press `0`
 three times in a row** to display an overlay in the top-left corner listing the keycode just
-received and the last twelve codes seen. It hides itself after four seconds. Press the button
-that misbehaves, then press `0` three times, and read the code off the screen.
+received and the last twelve codes seen, plus what the device reported for the channel keys
+(`ChannelUp:427 ChannelDown:428`, or `:no` when the set does not expose one). It hides itself after
+four seconds. Press the button that misbehaves, then press `0` three times, and read the code off
+the screen.
 
 Once the code is known, add it to `KEYS` in `js/keys.js` and to the fallback `switch` in
 `mediaAction()`. The overlay is deliberately triggered by a triple-zero so it cannot be

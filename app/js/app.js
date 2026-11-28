@@ -4738,11 +4738,32 @@
             diagEl.className = 'key-diag';
             document.body.appendChild(diagEl);
         }
-        diagEl.innerHTML = 'last keys: ' + lastKeys.join(', ');
+        /*
+         * The codes alone cannot say whether the TV is willing to hand a key
+         * over at all (an unregistered key never arrives), so the overlay also
+         * reports what the device said about the keys the app asks for.
+         */
+        diagEl.innerHTML = 'last keys: ' + lastKeys.join(', ') +
+            '<br>' + keySupportReport();
         diagEl.style.display = 'block';
         global.setTimeout(function () {
             diagEl.style.display = 'none';
         }, 4000);
+    }
+
+    /* What the TV reported for the keys the app registers (see keys.js). */
+    function keySupportReport() {
+        var names, out = [];
+        var i;
+
+        if (!global.RemoteKeys || !global.RemoteKeys.supports) {
+            return 'not on TV';
+        }
+        names = global.RemoteKeys.channelKeyNames || [];
+        for (i = 0; i < names.length; i++) {
+            out.push(names[i] + (global.RemoteKeys.supports(names[i]) ? ':' : ':no'));
+        }
+        return 'channel keys ' + out.join(' ');
     }
 
     function bindMediaKeys() {

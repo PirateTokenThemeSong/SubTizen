@@ -19,6 +19,9 @@
   Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
 
 ### Changed
+- The Channel Up/Down buttons no longer change channel inside the app: the app asks the TV for
+  them, and the key overlay (0×3) prints whether this TV exposes them. Nothing is mapped to them
+  yet.
 - The home rows are their own **Home** tab, and **Albums** is now the A–Z library instead of the
   home screen, so each tab holds what its name says. The highlighted tab now follows the screen.
 - The Dark / Light button at the right of the nav bar is now a gear that opens the settings
