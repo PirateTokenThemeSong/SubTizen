@@ -52,6 +52,7 @@ Apple Music–style interface with synced lyrics.
 | Screen | What it does |
 |---|---|
 | **Home** | Recently Played, Favorites, Recently Added and Top Picks as horizontal card rows that page as you scroll right; empty rows are hidden |
+| **Albums** | Every album on the server A–Z, with year; Enter opens it. Loads 100 at a time as you scroll down |
 | **Artists** | Every artist A–Z, with a letter strip; Enter opens their albums |
 | **Playlists** | Playlists from the server, with owner and song count; Enter opens the track list |
 | **Search** | On-screen keyboard with debounced results, albums first then songs |

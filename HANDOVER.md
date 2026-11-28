@@ -25,7 +25,7 @@ flash of credentials on every start.
 - **Geometry.** The skeleton mirrors the home screen: two rows of 300 px cards under 340 px title
   bars, starting at the same 176 px the first real section title uses (the nav is hidden, `#app`
   still starts at 150 px). The rows are replaced in place, so nothing jumps when they arrive.
-- **Leaving it.** `loadHome()`'s `done()` shows `screen-albums` when the last section settles, and
+- **Leaving it.** `loadHome()`'s `done()` shows `screen-home` when the last section settles, and
   now does so even when a section failed — one dead endpoint used to block the home screen and
   would have pinned the skeleton forever (`updateHomeVisibility()` then shows the empty message).
   `connect()`'s failure path shows the form only when the skeleton is up, so a failed Save from the
@@ -35,15 +35,20 @@ flash of credentials on every start.
   dozen boxes repainted per frame), and `body.lite` turns it off. The dark theme only swaps the
   two fill colours.
 
-## Home screen
+## Home screen (the Home tab)
 
-Three sections, in order:
+The first tab, and where a launch lands: card rows of albums and songs, each one a shelf to browse.
+Four sections, in order:
 
-- **Recently Played** — `getAlbumList2?type=recent`, 12 albums.
+- **Recently Played** — the app's own listening history (`subtizen.history`), most recent first.
+- **Favorites** — starred songs, `getStarred2`, newest first.
 - **Recently Added** — `getAlbumList2?type=newest`, 12 albums.
 - **Top Picks** — most-played songs. Subsonic has no global top-songs endpoint
   (`getTopSongs` requires an `artist`), so the app pulls a 500-song pool via `search3`
   with an empty query and sorts client-side by `playCount`, taking the top 12.
+
+Album and song rows sit next to each other here on purpose: it is the one screen that mixes both, and
+that is why it is not called "Albums". The Albums tab (below) is the A–Z library.
 
 Each section is one horizontal row of 300 px artwork cards with 26 px gutters and 80 px
 margins, so roughly five cards are visible at 1080p. Left/Right walks along the row;
@@ -197,13 +202,34 @@ that fails to load surfaces an error in the status line instead of leaving the U
 no coverage for U+23EE/U+23ED, so those rendered as empty boxes with a stray line through
 them. `setPlayIcon()` swaps the SVG markup rather than writing glyphs, for the same reason.
 
+## Albums
+
+Every album on the server, A–Z, as a plain vertical list — the same shape as Artists and Playlists.
+`getAlbumList2?type=alphabeticalByName` with `size`/`offset`, 100 rows a page (`ALBUM_PAGE`); Down on
+the last row asks for the next page, a short page marks the list exhausted. `resetAlbums()` drops the
+pages on a new connection so a second server never shows the first one's albums.
+
+The rows reuse the playlist row markup and CSS (`.playlist`, `.playlist-art`, `.playlist-text`,
+`.playlist-count`): it is the generic list-row shape, art on the left, name and artist, a year on the
+right. Enter opens the album with `returnTo = 'screen-albums'`, so Back leaves the album for the list
+and returns focus to the row it came from (the cover flight works here too: `leaveAlbum()` looks for
+any `[data-list][data-id]` row, not just a `.card`). Opened from a Home row instead, the same album's
+Back button reads "← Home" and returns there — the label is set in `openAlbum()` from
+`state.albumReturn`.
+
 ## Navigation and theming
 
-The nav pill carries **Albums / Artists / Playlists / Search / Now Playing / AirPlay**, all
+The nav pill carries **Home / Albums / Artists / Playlists / Search / Now Playing / AirPlay**, all
 wired, a circular avatar at the left that reopens the connection form, and a **gear** at the right
 that opens the settings screen. The avatar shows the first letter of the signed-in username. The
 bar is hidden on the login screen and while the boot skeleton is up, since there is nothing to
 navigate before a server is connected.
+
+**The highlight follows the screen.** `TAB_FOR_SCREEN` maps each screen to its tab and `show()` calls
+`selectTab()` on the way in, so Back or a D-pad handoff cannot leave a screen whose tab is not lit
+(it used to be set only by a tab click, which lit "Albums" on the home screen and "Home" on the album
+list). Screens without an entry — album, playlist, artist detail, settings, connect — leave the bar
+as it was, so it still says where you came from.
 
 **Dark mode** stores the choice in `localStorage` under `subtizen.theme` and restores it on
 launch. Tizen 2.4's WebKit has no CSS custom properties, so the dark theme is a block of
@@ -492,7 +518,7 @@ the Web Audio path, and layout at 1920x1080.
   by itself (`playNext(true)`), because button handlers pass the click event, so only a literal `true` counts. The two
   buttons are `#np-shuffle` / `#np-repeat` in `.np-actions`; the Now Playing buttons have ids, not classes, so key handling
   uses `isNowAction()`, and Back from them goes to the nav bar.
-- **Albums tab** only refetches the library if it was never loaded or is older than 10 minutes (`HOME_REFRESH_MS`).
+- **Home tab** only refetches its rows if the library was never loaded or is older than 10 minutes (`HOME_REFRESH_MS`).
 
 ## Nav bar keys
 

@@ -61,10 +61,22 @@ html, body {
      */
     overflow-y: auto;
     overflow-x: hidden;
+    /* Hide the scrollbar (see `.screen::-webkit-scrollbar`). */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
 }
 
 .screen.active {
     display: block;
+}
+
+/*
+ * A screen is driven by the D-pad, so its own scrollbar is noise (the list
+ * rows already hide theirs). Without this a long list — the whole library on
+ * the Albums tab — drew a scrollbar down the right edge.
+ */
+.screen::-webkit-scrollbar {
+    display: none;
 }
 
 /* ---------- Navigation pill ---------- */

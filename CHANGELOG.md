@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- **Albums tab.** The whole library A–Z in its own tab, a vertical list like Artists and
+  Playlists, 100 rows a page; Enter opens the album and Back returns to the row you left.
 - A settings screen behind the gear in the nav bar: **Theme** (Dark / Light) and **Show AirPlay
   tab**, for a TV that never casts.
 - A home-shaped skeleton screen while a saved connection loads its library, so the connect form
@@ -11,6 +13,8 @@
   Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
 
 ### Changed
+- The home rows are their own **Home** tab, and **Albums** is now the A–Z library instead of the
+  home screen, so each tab holds what its name says. The highlighted tab now follows the screen.
 - The Dark / Light button at the right of the nav bar is now a gear that opens the settings
   screen.
 - `tools/package.sh` builds the `.wgt` with Python's `zipfile` when `zip` is not installed

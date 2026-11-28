@@ -24,6 +24,21 @@
     /* Transport-bar art renders at 96 CSS px; request 2x for sharpness. */
     var NP_ART_SIZE = 192;
 
+    /*
+     * Which nav tab a screen belongs to. Screens without an entry (album,
+     * playlist, settings, the connect form) leave the bar as it was, so the
+     * highlight still says where you came from.
+     */
+    var TAB_FOR_SCREEN = {
+        'screen-home': 'home',
+        'screen-albums': 'albums',
+        'screen-artists': 'artists',
+        'screen-playlists': 'playlists',
+        'screen-search': 'search',
+        'screen-now': 'now',
+        'screen-airplay': 'airplay'
+    };
+
     var state = {
         client: null,
         albums: [],
@@ -42,7 +57,7 @@
         rowMemory: {},              /* last focused card index per home row */
         nowTint: null,              /* tint for the Now Playing screen only */
         showAirplayTab: true,       /* settings: is the AirPlay tab in the nav bar */
-        prefsReturn: 'screen-albums',   /* screen the settings menu was opened from */
+        prefsReturn: 'screen-home',   /* screen the settings menu was opened from */
         casting: false,             /* an AirPlay cast owns the player bar */
         barSig: '',
         seekerTimer: null,
@@ -72,6 +87,19 @@
             loading: false,
             seq: 0
         },
+        /*
+         * The Albums tab pages through `getAlbumList2?type=alphabeticalByName`, so unlike the
+         * playlists (which arrive in one response) it needs the same offset/exhausted pair the
+         * home rows use.
+         */
+        albums: {
+            items: [],
+            offset: 0,
+            exhausted: false,
+            loading: false,
+            loaded: false,
+            seq: 0
+        },
         /* Entries of the playlist currently open on the playlist screen. */
         playlistSongs: [],
         /* Albums of the artist currently open on the artist detail screen. */
@@ -80,7 +108,7 @@
          * Where the album detail screen should return to. Opening an album
          * from the artist screen must come back to that artist, not to Home.
          */
-        albumReturn: 'screen-albums'
+        albumReturn: 'screen-home'
     };
 
     var el = {};
@@ -141,6 +169,17 @@
 
         /* The nav pill only makes sense once a server is connected. */
         el.nav.className = (screenId === 'screen-connect' && !state.client) ? 'hidden' : '';
+
+        /*
+         * Keep the highlighted tab in step with the screen. It used to be set
+         * only by a tab click, so Back or the D-pad could leave a screen whose
+         * tab was not the one shown (the album list lit "Home" and vice versa).
+         * Screens without a tab of their own (album, playlist, settings, the
+         * connect form) leave the bar as it was.
+         */
+        if (TAB_FOR_SCREEN[screenId]) {
+            selectTab(TAB_FOR_SCREEN[screenId]);
+        }
 
         focusFirst();
     }
@@ -323,6 +362,7 @@
             client.ping(function (response) {
                 state.client = client;
                 state.homeLoadedAt = 0;
+                resetAlbums();
                 saveConnection({ url: url, user: user, pass: pass, bridge: bridge || '', auth: client.auth });
                 setAvatar(user);
                 AirPlay.configure(bridge, url);
@@ -564,7 +604,7 @@
                     $('screen-airplay').className.indexOf('active') >= 0) {
                 return;
             }
-            show('screen-albums');
+            show('screen-home');
         }
 
         function fail(err) {
@@ -880,10 +920,14 @@
         if (!album) {
             return;
         }
-        state.albumReturn = returnTo || 'screen-albums';
+        state.albumReturn = returnTo || 'screen-home';
         state.albumSource = null;
+        /* The Back button names the list the album was opened from. */
+        $('back-to-albums').innerHTML = state.albumReturn === 'screen-albums' ?
+            '&larr; Albums' : '&larr; Home';
         coverUrl = album.coverArt ? state.client.coverArtUrl(album.coverArt, CARD_ART_SIZE) : '';
-        artEl = sourceCard && sourceCard.querySelector && !lite ? sourceCard.querySelector('.art') : null;
+        artEl = sourceCard && sourceCard.querySelector && !lite ?
+            sourceCard.querySelector('.art, .playlist-art') : null;
         if (artEl && coverUrl) {
             srcRect = artEl.getBoundingClientRect();
             if (!inViewport(srcRect)) {
@@ -940,9 +984,14 @@
         }
         from = cover.getBoundingClientRect();
         show(returnTo);
-        card = document.querySelector('.screen.active .card[data-list="' + src.list +
+        /*
+         * The row the album was opened from: a home card or an album-list row.
+         * Both carry `data-list` and `data-id`; the list rows are not `.card`,
+         * so the lookup cannot be limited to cards any more.
+         */
+        card = document.querySelector('.screen.active [data-list="' + src.list +
             '"][data-id="' + src.id + '"]');
-        art = card ? card.querySelector('.art') : null;
+        art = card ? card.querySelector('.art, .playlist-art') : null;
         if (!art) {
             return;
         }
@@ -1480,6 +1529,133 @@
         var playlist = state.playlists.items[index];
         if (playlist) {
             openPlaylist(playlist);
+        }
+    }
+
+    /* ---------- Albums (the whole library) ---------- */
+
+    /*
+     * The Albums tab is a plain vertical list of every album on the server,
+     * the way the Playlists tab lists playlists and the Artists tab lists
+     * artists — the browse screens list things, the home screen shows rows.
+     *
+     * `getAlbumList2` takes a size and an offset, so the list pages: 100 at a
+     * time, the next page when the D-pad reaches the last row. A short page
+     * marks the list exhausted. Rows share the playlist row markup and CSS
+     * (`.playlist`, `.playlist-art`, ...): it is the generic list-row shape.
+     */
+    var ALBUM_PAGE = 100;
+
+    /* A new connection means a new library: drop the pages of the previous one. */
+    function resetAlbums() {
+        state.albums.seq++;
+        state.albums.items = [];
+        state.albums.offset = 0;
+        state.albums.exhausted = false;
+        state.albums.loading = false;
+        state.albums.loaded = false;
+        el.albumList.innerHTML = '';
+    }
+
+    function albumRows() {
+        return visible(el.albumList.querySelectorAll('.playlist'));
+    }
+
+    function loadAlbums() {
+        var st = state.albums;
+        var seq;
+
+        if (!state.client || st.loading || st.exhausted) {
+            return;
+        }
+        st.loading = true;
+        seq = ++st.seq;
+        setStatus('Loading albums ...', false);
+
+        state.client.getAlbumList('alphabeticalByName', ALBUM_PAGE, st.offset,
+            function (response) {
+                var items = (response.albumList2 && response.albumList2.album) || [];
+                var from = st.items.length;
+
+                if (seq !== st.seq) {
+                    return;
+                }
+                st.loading = false;
+                if (items.length < ALBUM_PAGE) {
+                    st.exhausted = true;
+                }
+                st.offset += items.length;
+                st.items = st.items.concat(items);
+                renderAlbums(items, from);
+                setStatus(st.items.length + ' album(s).', false);
+                /*
+                 * The first page lands after `show()` ran, so its focusFirst()
+                 * had nothing to land on. Put the D-pad on the first album now.
+                 */
+                if (from === 0 && activeScreenId() === 'screen-albums') {
+                    focusFirst();
+                }
+            }, function (err) {
+                if (seq !== st.seq) {
+                    return;
+                }
+                st.loading = false;
+                setStatus('Could not load albums: ' + err.message, true);
+            });
+    }
+
+    /*
+     * Append a page. `insertAdjacentHTML` rather than `innerHTML +=`, which
+     * re-parses the list and destroys the focused row mid-walk.
+     */
+    function renderAlbums(items, from) {
+        var html = [];
+        var i, item, art, year;
+
+        if (!items.length) {
+            if (!from) {
+                el.albumList.innerHTML =
+                    '<li class="empty">No albums on this server.</li>';
+            }
+            return;
+        }
+
+        for (i = 0; i < items.length; i++) {
+            item = items[i];
+            year = item.year ? String(item.year) : '';
+            art = item.coverArt ?
+                '<span class="playlist-art">' +
+                    artLayer(state.client.coverArtUrl(item.coverArt, 144)) + '</span>' :
+                '<span class="playlist-art empty"></span>';
+
+            html.push(
+                '<li class="playlist" data-list="albums" data-index="' + (from + i) + '"' +
+                    ' data-id="' + escapeHtml(item.id || '') + '" tabindex="0">' +
+                    art +
+                    '<span class="playlist-text">' +
+                        '<span class="playlist-name">' +
+                            escapeHtml(item.name) + '</span>' +
+                        '<span class="playlist-sub">' +
+                            escapeHtml(item.artist || '') + '</span>' +
+                    '</span>' +
+                    '<span class="playlist-count">' + escapeHtml(year) + '</span>' +
+                '</li>'
+            );
+        }
+
+        if (from) {
+            el.albumList.insertAdjacentHTML('beforeend', html.join(''));
+        } else {
+            el.albumList.innerHTML = html.join('');
+        }
+        fadeInArt(el.albumList);
+    }
+
+    function activateAlbumRow(node) {
+        var item = state.albums.items[parseInt(node.getAttribute('data-index'), 10)];
+        if (item) {
+            /* Back from the album returns to this list, not to the home screen. */
+            openAlbum(item, 'screen-albums', node);
         }
     }
 
@@ -2773,8 +2949,9 @@
     }
 
     /*
-     * The header that belongs to a focused item. `#screen-albums` puts a `.section-title` above
-     * each card row, the album, artist and playlist screens a `.detail-head` above their list.
+     * The header that belongs to a focused item. `#screen-home` puts a `.section-title` above
+     * each card row, the album, artist and playlist screens a `.detail-head` above their list,
+     * and the Albums and Playlists tabs a `.section-title` above a plain vertical list.
      *
      * In a card row the title belongs to every card. In a long list only the first item is close
      * enough to its header for revealing it to be a step rather than a jump across the whole list,
@@ -2992,11 +3169,11 @@
     }
 
     /*
-     * The home screen stacks three independent card rows. Left/right walks
-     * along a row; up/down moves between rows and hands off to the
-     * neighbouring section at the edge. The column count is measured from the
-     * rendered geometry rather than assumed, so the layout can change without
-     * breaking navigation.
+     * The home screen stacks independent card rows (album shelves and song
+     * shelves). Left/right walks along a row; up/down moves between rows and
+     * hands off to the neighbouring section at the edge. The column count is
+     * measured from the rendered geometry rather than assumed, so the layout
+     * can change without breaking navigation.
      */
     function cardsPerRow(cards) {
         var top = cards[0].offsetTop;
@@ -3295,6 +3472,48 @@
      */
     function playlistRows() {
         return visible(el.playlistList.querySelectorAll('.playlist'));
+    }
+
+    /*
+     * The Albums screen is the same vertical list, plus paging: Down on the
+     * last row asks for the next page instead of stopping.
+     */
+    function moveAlbumList(delta) {
+        var next = neighbourRow(document.activeElement, el.albumList, delta);
+        var rows, index, target;
+
+        if (next) {
+            focusNode(next);
+            return;
+        }
+        if (next === null) {
+            if (delta < 0) {
+                /* Above the first album is the nav bar. */
+                focusNav();
+            } else {
+                loadAlbums();
+            }
+            return;
+        }
+        rows = albumRows();
+        index = indexIn(rows, document.activeElement);
+
+        if (!rows.length) {
+            return;
+        }
+        if (index < 0) {
+            focusNode(rows[0]);
+            return;
+        }
+        target = index + delta;
+        if (target >= 0 && target < rows.length) {
+            focusNode(rows[target]);
+        } else if (delta < 0) {
+            /* Above the first album is the nav bar. */
+            focusNav();
+        } else {
+            loadAlbums();
+        }
     }
 
     function movePlaylistList(delta) {
@@ -3657,7 +3876,7 @@
                         /* Back out of the keyboard to the nav bar. */
                         focusNav();
                     } else {
-                        show('screen-albums');
+                        show('screen-home');
                     }
                 }
                 return;
@@ -3701,7 +3920,7 @@
                     if (target && target.id === 'ap-play') {
                         focusNav();
                     } else {
-                        show('screen-albums');
+                        show('screen-home');
                     }
                 }
                 return;
@@ -3774,7 +3993,7 @@
                         /* Back out of the buttons to the nav bar. */
                         focusNav();
                     } else {
-                        show('screen-albums');
+                        show('screen-home');
                     }
                 }
                 return;
@@ -3816,7 +4035,34 @@
                         /* ... and out of the strip to the nav bar, as on the other screens. */
                         focusNav();
                     } else {
-                        show('screen-albums');
+                        show('screen-home');
+                    }
+                }
+                return;
+            }
+
+            /*
+             * The Albums screen is a vertical list of the whole library:
+             * Up/Down walk it (paging at the end), Enter opens the focused
+             * album, Back returns to the home screen.
+             */
+            if ($('screen-albums').className.indexOf('active') >= 0) {
+                if (key === 38 || key === 40) {
+                    event.preventDefault();
+                    moveAlbumList(key === 40 ? 1 : -1);
+                } else if (key === 37 || key === 39) {
+                    /* Left/Right only mean something on the nav bar. */
+                    if (target && target.className.indexOf('tab') >= 0) {
+                        event.preventDefault();
+                        moveNav(key === 39 ? 1 : -1);
+                    }
+                } else if (key === 10009 || key === 461) {
+                    event.preventDefault();
+                    if (target && target.parentNode === el.albumList) {
+                        /* Back out of the list to the nav bar. */
+                        focusNav();
+                    } else {
+                        show('screen-home');
                     }
                 }
                 return;
@@ -3825,7 +4071,7 @@
             /*
              * The Playlists screen is a vertical list of playlists. Up/Down
              * walk it, Enter opens the focused playlist, and Back returns to
-             * the album list.
+             * the home screen.
              */
             if ($('screen-playlists').className.indexOf('active') >= 0) {
                 if (key === 38 || key === 40) {
@@ -3848,7 +4094,7 @@
                         /* Back out of the list to the nav bar. */
                         focusNav();
                     } else {
-                        show('screen-albums');
+                        show('screen-home');
                     }
                 }
                 return;
@@ -4306,7 +4552,7 @@
      */
     function activeScreenId() {
         var node = document.querySelector('.screen.active');
-        return node ? node.id : 'screen-albums';
+        return node ? node.id : 'screen-home';
     }
 
     function openSettings() {
@@ -4335,7 +4581,7 @@
 
     function closeSettings(returnTo) {
         resetSettingsForm();
-        show(returnTo || state.settingsReturn || 'screen-albums');
+        show(returnTo || state.settingsReturn || 'screen-home');
     }
 
     /*
@@ -4356,7 +4602,7 @@
             AirPlay.configure(bridge, url);
             AirPlay.start();
             /* The AirPlay tab may be hidden by the setting; do not land on it then. */
-            closeSettings(state.showAirplayTab ? 'screen-airplay' : 'screen-albums');
+            closeSettings(state.showAirplayTab ? 'screen-airplay' : 'screen-home');
             selectTab(state.showAirplayTab ? 'airplay' : 'albums');
             renderAirPlay();
             AirPlay.poll();
@@ -4546,19 +4792,24 @@
             tabs[i].addEventListener('click', function () {
                 var tab = this.getAttribute('data-tab');
                 selectTab(tab);
-                if (tab === 'albums') {
+                if (tab === 'home') {
                     if (state.client) {
                         /*
-                         * Coming back to Albums need not refetch the whole library each
+                         * Coming back to Home need not refetch the whole library each
                          * time; reload only when it is stale or was never loaded.
                          */
                         if (state.homeLoadedAt &&
                                 new Date().getTime() - state.homeLoadedAt < HOME_REFRESH_MS) {
-                            show('screen-albums');
+                            show('screen-home');
                             refreshRecent();
                         } else {
                             loadHome();
                         }
+                    }
+                } else if (tab === 'albums') {
+                    if (state.client) {
+                        show('screen-albums');
+                        loadAlbums();
                     }
                 } else if (tab === 'artists') {
                     if (state.client) {
@@ -4640,7 +4891,7 @@
             applyAirplayTab(!state.showAirplayTab);
             /* Turning the tab off while it is the screen on show has to go somewhere. */
             if (!state.showAirplayTab && activeScreenId() === 'screen-airplay') {
-                show('screen-albums');
+                show('screen-home');
             }
         }
         renderPrefs();
@@ -4660,14 +4911,14 @@
     }
 
     function closePrefs() {
-        var back = state.prefsReturn || 'screen-albums';
+        var back = state.prefsReturn || 'screen-home';
         renderPrefs();
         /*
          * The AirPlay tab may have been hidden from this very screen, in which
          * case the screen it came from is no longer reachable.
          */
         if (back === 'screen-airplay' && !state.showAirplayTab) {
-            back = 'screen-albums';
+            back = 'screen-home';
         }
         show(back);
     }
@@ -4741,6 +4992,7 @@
         el.artistCount = $('artist-count');
         el.artistAlbums = $('artist-albums');
         el.playlistList = $('playlist-list');
+        el.albumList = $('album-list');
         el.playlistSongs = $('playlist-songs');
         el.playlistTitle = $('playlist-title');
         el.playlistCount = $('playlist-count');
@@ -4830,6 +5082,7 @@
         bindList(el.artistList, activateArtist);
         bindList(el.artistAlbums, activateCard);
         bindList(el.playlistList, activatePlaylist);
+        bindList(el.albumList, activateAlbumRow);
         bindList(el.playlistSongs, function (node) {
             playIndex(indexOfNode(node));
         });
@@ -4875,6 +5128,7 @@
         get artistLetters() { return state.artists.letters.slice(); },
         get artistAlbums() { return state.artistAlbums.slice(); },
         get playlists() { return state.playlists.items.slice(); },
+        get albumList() { return state.albums.items.slice(); },
         get playlistSongs() { return state.playlistSongs.slice(); },
         get history() { return loadHistory(); },
         setAvatar: setAvatar,
