@@ -2787,6 +2787,10 @@
         if (!list || !list.className) {
             return null;
         }
+        /* A button inside a detail header (the Back button) belongs to that header. */
+        if (list.className.indexOf('detail-head') >= 0) {
+            return list;
+        }
         prev = list.previousElementSibling;
         while (prev && prev.nodeType !== 1) {
             prev = prev.previousElementSibling;
@@ -2811,7 +2815,9 @@
      * `heading` is the title of the row the element sits in. Scrolling up to a card stops at the
      * card's top edge, which leaves the title above it clipped for as long as the screen is
      * scrolled — walking back up the home screen could never recover "Recently Played". So a
-     * clipped heading is revealed too, and a heading that is already visible changes nothing.
+     * clipped heading is revealed too. It is brought flush with the top of the screen rather than
+     * to the 20 px margin the item itself gets: the margin would trim the heading's own top
+     * margin/padding (a few pixels above the album's Back button).
      */
     function revealInScreen(node, screen, heading) {
         var r = node.getBoundingClientRect();
@@ -2822,8 +2828,17 @@
 
         if (heading) {
             h = heading.getBoundingClientRect();
-            if (h.top < s.top + margin) {
-                delta = h.top - (s.top + margin);
+            if (h.top < s.top) {
+                delta = h.top - s.top;
+                /*
+                 * A heading that starts within a heading's own margin of the content top is the
+                 * first thing on the screen, so the beginning of the content is what has to be
+                 * shown: snap to 0 instead of leaving that margin cut off above it. This is what
+                 * keeps the top of the home screen and of an album identical to a fresh load.
+                 */
+                if (screen.scrollTop + delta < 40) {
+                    delta = -screen.scrollTop;
+                }
             }
         }
         if (!delta) {

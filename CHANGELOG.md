@@ -19,7 +19,8 @@
 ### Fixed
 - Walking back up the home screen stopped with the first row's artwork at the top edge, so the
   "Recently Played" title above it could never be seen again. A reveal now brings the focused
-  row's title back too, and an album's or playlist's header when its first track is focused.
+  row's title back, and an album's, playlist's or artist's header when its first track or its
+  Back button is focused, ending exactly where a fresh open starts instead of a few pixels short.
 - The home screen is shown with whatever did load when one of its sections fails, instead of
   staying on the loading screen.
 - The tab name under the focus ring vanished in dark mode (white text on the white focused

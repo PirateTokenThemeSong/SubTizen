@@ -593,7 +593,10 @@ there; the scroll-first order is what the tests cover.
 **A reveal brings back the title too.** Aligning a card at the 20 px margin leaves the section title above it clipped for as long as the
 screen is scrolled, so walking down the home screen and back up could never recover "Recently Played": the screen stopped with the
 first artwork at the top edge and the title stayed above it. `headingFor()` finds the header a focused item belongs to (the
-`.section-title` above a `.grid`, the `.detail-head` above an album, playlist or artist list) and `revealInScreen()` scrolls to it
-whenever it is clipped, before falling back to the item itself. Two limits keep it from becoming a jump: a long list only reveals its
+`.section-title` above a `.grid`, the `.detail-head` above an album, playlist or artist list, or that header itself when the focused
+item is the Back button inside it) and `revealInScreen()` scrolls to it whenever it is clipped, before considering the item itself.
+The header lands *flush* with the top of the screen, not at the item's 20 px margin, and the scroll snaps to 0 when the header starts
+within a heading's margin of the content top: the margin trimmed the heading's own top margin or padding (a few pixels above an
+album's Back button) and left the view short of a fresh load. Two limits keep it from becoming a jump: a long list only reveals its
 header for the *first* item (focusing track 20 must not scroll back to the cover), and a header that is already visible changes nothing,
 so the pass is still idempotent and the deferred second write agrees with the first.
