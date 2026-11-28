@@ -71,7 +71,7 @@ media keys — keep the ES5 and WebKit rules below regardless.
 ## Persisted state
 
 `localStorage` keys are prefixed `subtizen.`: `connection`, `theme`, `playmode`, `lite`,
-`history`, `airplaytab`, `albumsort`, `albumview`, `libraries`. New settings follow that prefix; the bridge address lives in
+`history`, `airplaytab`, `albumsort`, `albumview`, `libraries`, `channelkeys`. New settings follow that prefix; the bridge address lives in
 `subtizen.connection.bridge`. The gear's settings screen
 (`#screen-settings`, `app/js/app.js` "Settings screen") is where a new user-facing preference goes:
 one row in `#settings-list`, a value span, a `togglePref()` case and a `renderPrefs()` line.

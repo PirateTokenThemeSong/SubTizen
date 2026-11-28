@@ -371,8 +371,14 @@ keydown. `keys.js` therefore registers `ChannelUp` / `ChannelDown` next to the m
 all, which `RemoteKeys.supports(name)` reports from `getSupportedKeys()`; the on-screen diagnostic
 prints exactly that (below), so a TV that refuses them is visible instead of mysterious.
 
-Nothing is bound to them yet: they are registered and delivered, and the handler that maps them lives
-with the rest of the keys in `bindRemote()`.
+**What they do is a setting.** The settings screen carries two rows, Channel up and Channel down, each
+cycling through `CHANNEL_ACTIONS` (Now Playing tab, Next track, Previous track, Play / pause, Home tab,
+Albums tab, Next album sort, Nothing); `subtizen.channelkeys` holds `{up, down}` and the defaults are
+Now Playing for up and Next track for down. `channelKeyAction()` runs *before* every screen branch in
+`bindRemote()`, so a mapped button works from any screen including the nav bar, and `none` still calls
+`preventDefault()` — a TV that hands the key over should stay quiet rather than open its own banner.
+The actions reuse the tab code through `switchTab()`, which is also what a tab click calls, so a mapped
+button and a click cannot drift apart.
 
 ### On-screen key diagnostic
 

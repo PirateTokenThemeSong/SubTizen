@@ -101,6 +101,8 @@
             filling: false,
             seq: 0
         },
+        /* What the two channel buttons do (settings screen, `subtizen.channelkeys`). */
+        channelKeys: { up: 'now', down: 'next' },
         /* The server's music folders, and which of them the app may read. */
         folders: {
             items: [],
@@ -1907,6 +1909,116 @@
      * A sort change re-asks the server (the streams are in the old order), a
      * view change only re-renders what is already loaded.
      */
+    /* ---------- Channel buttons ---------- */
+
+    var CHANNEL_KEYS_KEY = 'subtizen.channelkeys';
+
+    /*
+     * What a channel button can do. The order is the cycle order in the
+     * settings screen; `none` still swallows the key, so a TV that would
+     * otherwise open its own channel banner stays quiet.
+     */
+    var CHANNEL_ACTIONS = [
+        { id: 'now', label: 'Now Playing tab' },
+        { id: 'next', label: 'Next track' },
+        { id: 'prev', label: 'Previous track' },
+        { id: 'playpause', label: 'Play / pause' },
+        { id: 'home', label: 'Home tab' },
+        { id: 'albums', label: 'Albums tab' },
+        { id: 'sort', label: 'Next album sort' },
+        { id: 'none', label: 'Nothing' }
+    ];
+
+    function channelActionLabel(id) {
+        var i;
+        for (i = 0; i < CHANNEL_ACTIONS.length; i++) {
+            if (CHANNEL_ACTIONS[i].id === id) {
+                return CHANNEL_ACTIONS[i].label;
+            }
+        }
+        return CHANNEL_ACTIONS[0].label;
+    }
+
+    function isChannelAction(id) {
+        var i;
+        for (i = 0; i < CHANNEL_ACTIONS.length; i++) {
+            if (CHANNEL_ACTIONS[i].id === id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function loadChannelKeys() {
+        var raw, saved;
+        try {
+            raw = global.localStorage.getItem(CHANNEL_KEYS_KEY);
+            saved = raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            saved = null;
+        }
+        state.channelKeys.up = (saved && isChannelAction(saved.up)) ? saved.up : 'now';
+        state.channelKeys.down = (saved && isChannelAction(saved.down)) ? saved.down : 'next';
+    }
+
+    function saveChannelKeys() {
+        try {
+            global.localStorage.setItem(CHANNEL_KEYS_KEY, JSON.stringify(state.channelKeys));
+        } catch (e) {
+            /* localStorage may be unavailable; non-fatal */
+        }
+    }
+
+    function cycleChannelKey(which) {
+        var at = -1;
+        var i;
+
+        for (i = 0; i < CHANNEL_ACTIONS.length; i++) {
+            if (CHANNEL_ACTIONS[i].id === state.channelKeys[which]) {
+                at = i;
+                break;
+            }
+        }
+        state.channelKeys[which] = CHANNEL_ACTIONS[(at + 1) % CHANNEL_ACTIONS.length].id;
+        saveChannelKeys();
+        renderPrefs();
+        setStatus((which === 'up' ? 'Channel up: ' : 'Channel down: ') +
+            channelActionLabel(state.channelKeys[which]), false);
+    }
+
+    /*
+     * The action for a keycode, or null when it is not a channel button. The
+     * name the device reported wins; 427/428 are only the fallback for a TV
+     * that cannot report names (the same rule as the media keys).
+     */
+    function channelKeyAction(code) {
+        var name = global.RemoteKeys ? global.RemoteKeys.nameForCode(code) : null;
+        var K = global.RemoteKeys.KEYS;
+
+        if (name === 'ChannelUp' || (!name && code === K.CHANNEL_UP)) {
+            return state.channelKeys.up;
+        }
+        if (name === 'ChannelDown' || (!name && code === K.CHANNEL_DOWN)) {
+            return state.channelKeys.down;
+        }
+        return null;
+    }
+
+    function runChannelAction(action) {
+        if (action === 'next') {
+            playNext();
+        } else if (action === 'prev') {
+            playPrev();
+        } else if (action === 'playpause') {
+            togglePlayPause();
+        } else if (action === 'now' || action === 'home' || action === 'albums') {
+            switchTab(action);
+        } else if (action === 'sort') {
+            cycleAlbumSort();
+        }
+        /* 'none' and anything unknown: swallow the key and do nothing. */
+    }
+
     function loadAlbumPrefs() {
         var sort = loadPref(ALBUM_SORT_KEY);
 
@@ -4160,7 +4272,7 @@
         document.addEventListener('keydown', function (event) {
             var key = event.keyCode;
             var target = document.activeElement;
-            var cards, next, rowsQ, idxQ, rowsS, idxS, isControl, isCard;
+            var cards, next, rowsQ, idxQ, rowsS, idxS, isControl, isCard, channelAction;
 
             /*
              * A list handler already acted on this keypress. Activating a card
@@ -4168,6 +4280,17 @@
              * again here would fire that button with the same key.
              */
             if (event.__subtizenHandled) {
+                return;
+            }
+
+            /*
+             * The channel buttons are mapped in the settings screen and work
+             * from any screen, including from focus on the nav bar.
+             */
+            channelAction = channelKeyAction(key);
+            if (channelAction) {
+                event.preventDefault();
+                runChannelAction(channelAction);
                 return;
             }
 
@@ -5227,6 +5350,64 @@
         }
     }
 
+    /*
+     * One place that opens a tab, so a tab click and a mapped remote button do
+     * exactly the same thing (including the stale-library and paging cases).
+     */
+    function switchTab(tab) {
+        selectTab(tab);
+        if (tab === 'home') {
+            if (state.client) {
+                /*
+                 * Coming back to Home need not refetch the whole library each
+                 * time; reload only when it is stale or was never loaded.
+                 */
+                if (state.homeLoadedAt &&
+                        new Date().getTime() - state.homeLoadedAt < HOME_REFRESH_MS) {
+                    show('screen-home');
+                    refreshRecent();
+                } else {
+                    loadHome();
+                }
+            }
+        } else if (tab === 'albums') {
+            if (state.client) {
+                if (!state.albums.sources.length) {
+                    resetAlbums();
+                }
+                show('screen-albums');
+                fillAlbums();
+            }
+        } else if (tab === 'artists') {
+            if (state.client) {
+                show('screen-artists');
+                loadArtists();
+            }
+        } else if (tab === 'playlists') {
+            if (state.client) {
+                show('screen-playlists');
+                loadPlaylists();
+            }
+        } else if (tab === 'search') {
+            if (state.client) {
+                show('screen-search');
+                openSearch();
+            }
+        } else if (tab === 'airplay') {
+            renderAirPlay();
+            show('screen-airplay');
+            AirPlay.poll();
+        } else if (tab === 'now') {
+            renderNowPlaying();
+            updateSeeker();
+            show('screen-now');
+            setStatus(el.audio.src ? 'Now playing.' : 'Nothing playing yet.', false);
+        } else {
+            setStatus(tab.charAt(0).toUpperCase() + tab.slice(1) +
+                ' is not implemented yet.', false);
+        }
+    }
+
     function bindTabs() {
         var tabs = document.querySelectorAll('#nav .tab');
         var i;
@@ -5235,58 +5416,7 @@
                 continue;
             }
             tabs[i].addEventListener('click', function () {
-                var tab = this.getAttribute('data-tab');
-                selectTab(tab);
-                if (tab === 'home') {
-                    if (state.client) {
-                        /*
-                         * Coming back to Home need not refetch the whole library each
-                         * time; reload only when it is stale or was never loaded.
-                         */
-                        if (state.homeLoadedAt &&
-                                new Date().getTime() - state.homeLoadedAt < HOME_REFRESH_MS) {
-                            show('screen-home');
-                            refreshRecent();
-                        } else {
-                            loadHome();
-                        }
-                    }
-                } else if (tab === 'albums') {
-                    if (state.client) {
-                        if (!state.albums.sources.length) {
-                            resetAlbums();
-                        }
-                        show('screen-albums');
-                        fillAlbums();
-                    }
-                } else if (tab === 'artists') {
-                    if (state.client) {
-                        show('screen-artists');
-                        loadArtists();
-                    }
-                } else if (tab === 'playlists') {
-                    if (state.client) {
-                        show('screen-playlists');
-                        loadPlaylists();
-                    }
-                } else if (tab === 'search') {
-                    if (state.client) {
-                        show('screen-search');
-                        openSearch();
-                    }
-                } else if (tab === 'airplay') {
-                    renderAirPlay();
-                    show('screen-airplay');
-                    AirPlay.poll();
-                } else if (tab === 'now') {
-                    renderNowPlaying();
-                    updateSeeker();
-                    show('screen-now');
-                    setStatus(el.audio.src ? 'Now playing.' : 'Nothing playing yet.', false);
-                } else {
-                    setStatus(tab.charAt(0).toUpperCase() + tab.slice(1) +
-                        ' is not implemented yet.', false);
-                }
+                switchTab(this.getAttribute('data-tab'));
             }, false);
         }
     }
@@ -5330,6 +5460,10 @@
     function renderPrefs() {
         $('setting-theme-value').innerHTML = prefsDark() ? 'Dark' : 'Light';
         $('setting-airplay-value').innerHTML = state.showAirplayTab ? 'On' : 'Off';
+        $('setting-channel-up-value').innerHTML =
+            escapeHtml(channelActionLabel(state.channelKeys.up));
+        $('setting-channel-down-value').innerHTML =
+            escapeHtml(channelActionLabel(state.channelKeys.down));
     }
 
     function togglePref(name) {
@@ -5388,6 +5522,12 @@
         }, false);
         $('setting-airplay').addEventListener('click', function () {
             togglePref('airplay');
+        }, false);
+        $('setting-channel-up').addEventListener('click', function () {
+            cycleChannelKey('up');
+        }, false);
+        $('setting-channel-down').addEventListener('click', function () {
+            cycleChannelKey('down');
         }, false);
         /* The library rows are rebuilt whenever the folder list arrives, so the
            click is delegated to the list rather than bound per row. */
@@ -5768,6 +5908,7 @@
         RemoteKeys.bindLifecycle();
         loadTheme();
         loadAirplayTab();
+        loadChannelKeys();
         renderPrefs();
         loadLibraries();
         loadAlbumPrefs();
