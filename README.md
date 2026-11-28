@@ -19,6 +19,38 @@ A 10-foot music client driven entirely by the remote control. Talks to any
 Subsonic-compatible server — Navidrome, Airsonic, Gonic, Subsonic — and renders an
 Apple Music–style interface with synced lyrics.
 
+> **This is a fork of [therosaer/SubTizen](https://github.com/therosaer/SubTizen).** The app, its
+> Tizen 2.4 limits and the AirPlay bridge are upstream's work; the browsing, settings and deploy
+> side has been rebuilt here. What differs is listed below.
+
+## Fork changes
+
+- **Home and Albums are separate tabs.** Home keeps the card rows (Recently Played, Favorites,
+  Recently Added, Top Picks); Albums is the whole library in a tab of its own, shaped like Artists
+  and Playlists instead of a shelf of songs called "Albums".
+- **Sort and view on Albums.** A-Z, Artist, Recently added or Most played — the *server* sorts, so
+  paging stays exact — in a vertical list or a grid of covers.
+- **Per-library switches.** Every music folder the server exposes has an on/off switch in the
+  settings screen. With a subset on, the app asks each enabled library and merges the answers, and
+  the album list keeps its sort order across them.
+- **A settings screen behind the gear**: theme, whether the AirPlay tab exists, the libraries, and
+  what the Channel Up/Down buttons do.
+- **Mappable Channel buttons.** Now Playing, Home or Albums tab, next/previous track, play/pause, or
+  nothing. The app registers the keys, so they stop changing channel inside the app (on a set that
+  hands them over at all — the key overlay, press `0` three times, says whether yours does).
+- **Nav bar rework.** Search leads as a magnifier, Home is the default tab, and Now Playing sits
+  next to the gear as a play triangle.
+- **No credential flash.** A saved connection shows a home-shaped skeleton while the library loads;
+  the connect form only appears if the server stops answering.
+- **`tools/deploy.sh`** builds, signs and installs on the TV in one command through the Apps2Samsung
+  CLI, and `tools/package.sh` falls back to Python's `zipfile` where `zip` is missing.
+- **Fixes on top of upstream 1.2** (which contributed the `textContent` status bar, escaped track
+  numbers, the blob-sampled cover tint and aligned list columns): the Favorites row activates at
+  all, the focused tab's label is readable in dark mode, and scrolling back up brings the section
+  title with it.
+
+`CHANGELOG.md` has the detail, `HANDOVER.md` the engineering notes.
+
 ## Screenshots
 
 | Home (dark) | Home (light) |
