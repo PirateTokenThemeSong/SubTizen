@@ -19,6 +19,8 @@
   Apps2Samsung CLI, retrying the SDB connection the TV tends to drop on first contact.
 
 ### Changed
+- The nav bar is reordered: **Search** leads as a magnifier icon, **Home** is the default tab, and
+  **Now Playing** moved out of the pill to sit next to the gear as a play triangle.
 - The Channel Up/Down buttons can now be mapped, in the settings screen: Now Playing, Home or
   Albums tab, next/previous track, play/pause, next album sort, or nothing. Defaults: up opens
   Now Playing, down plays the next track. The app asks the TV for the keys (so they stop changing

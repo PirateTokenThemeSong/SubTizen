@@ -269,6 +269,68 @@ body.lite #screen-boot .boot-hero {
     margin: 18px auto;
 }
 
+/*
+ * Search and Now Playing are icons. They are styled by id, not with a class,
+ * because `selectTab()` rewrites a tab's className every time it is selected
+ * and would take a class with it. `#nav .tab` is id+class, so these selectors
+ * carry two ids to win over it (a plain `#tab-now` loses its padding and
+ * background to it), and their dark / now-active / focused / active
+ * counterparts below are written with the same weight for the same reason.
+ */
+#nav #tab-search {
+    width: 74px;
+    padding: 0;
+    text-align: center;
+}
+
+#nav #tab-search svg {
+    display: block;
+    margin: 20px auto;
+}
+
+#nav #tab-now {
+    position: absolute;
+    right: 170px;
+    top: 40px;
+    width: 70px;
+    height: 70px;
+    padding: 0;
+    border: 0;
+    border-radius: 35px;
+    background: rgba(166, 182, 198, 0.55);
+    color: #17263d;
+    cursor: pointer;
+    outline: none;
+}
+
+#nav #tab-now svg {
+    display: block;
+    margin: 19px auto;
+}
+
+#nav #tab-now.active,
+#nav #tab-now:focus {
+    background: #ffffff;
+    color: #000000;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.85), 0 6px 22px rgba(23, 38, 61, 0.35);
+}
+
+body.dark #nav #tab-now {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f2f2f7;
+}
+
+body.dark #nav #tab-now.active,
+body.dark #nav #tab-now:focus {
+    background: #ffffff;
+    color: #000000;
+}
+
+body.now-active #nav #tab-now {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
 #nav .settings-toggle:focus {
     background: #ffffff;
     color: #000000;

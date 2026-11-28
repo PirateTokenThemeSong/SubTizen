@@ -260,11 +260,18 @@ screen is up). Coming back to an album list that a change emptied refills it fro
 
 ## Navigation and theming
 
-The nav pill carries **Home / Albums / Artists / Playlists / Search / Now Playing / AirPlay**, all
-wired, a circular avatar at the left that reopens the connection form, and a **gear** at the right
-that opens the settings screen. The avatar shows the first letter of the signed-in username. The
-bar is hidden on the login screen and while the boot skeleton is up, since there is nothing to
-navigate before a server is connected.
+The nav bar is, left to right: the circular avatar (it reopens the connection form and shows the
+first letter of the signed-in username), then the pill with **Search (magnifier icon) / Home / Albums
+/ Artists / Playlists / AirPlay**, then **Now Playing** as a play triangle and the **gear** for
+settings, both sitting outside the pill at the right. Home is the tab a launch lands on. The bar is
+hidden on the login screen and while the boot skeleton is up, since there is nothing to navigate
+before a server is connected.
+
+The two icon tabs carry no class of their own, only their id: `selectTab()` rebuilds a tab's
+className on every selection, so a class would be dropped the moment the tab was chosen. They are
+styled as `#nav #tab-search` / `#nav #tab-now` — two ids, because plain `#nav .tab` is id+class and
+would otherwise keep its own padding and background — with `body.dark` / `body.now-active` /
+`.active` / `:focus` counterparts written at the same weight.
 
 **The highlight follows the screen.** `TAB_FOR_SCREEN` maps each screen to its tab and `show()` calls
 `selectTab()` on the way in, so Back or a D-pad handoff cannot leave a screen whose tab is not lit

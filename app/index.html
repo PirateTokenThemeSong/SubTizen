@@ -35,14 +35,29 @@
 <nav id="nav" class="hidden">
     <button class="tab avatar" id="nav-avatar" aria-label="Connection settings"></button>
     <div class="pill">
+        <!--
+          Search leads the bar as an icon (a magnifier needs no label), Home is
+          the default tab, and Now Playing sits outside the pill next to the gear
+          as a play triangle. Both icons are inline SVG with `currentColor`, like
+          the gear and the transport buttons: Tizen 2.4's font has no coverage
+          for the glyphs a text button would need.
+
+          The two icon tabs keep their id and no extra class: `selectTab()`
+          rewrites a tab's className, so a class would be dropped every time the
+          tab was selected. They are styled by id instead.
+        -->
+        <button class="tab" id="tab-search" data-tab="search" title="Search" aria-label="Search">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </button>
         <button class="tab active" id="tab-home" data-tab="home">Home</button>
         <button class="tab" id="tab-albums" data-tab="albums">Albums</button>
         <button class="tab" id="tab-artists" data-tab="artists">Artists</button>
         <button class="tab" id="tab-playlists" data-tab="playlists">Playlists</button>
-        <button class="tab" id="tab-search" data-tab="search">Search</button>
-        <button class="tab" id="tab-now" data-tab="now">Now Playing</button>
         <button class="tab" id="tab-airplay" data-tab="airplay">AirPlay</button>
     </div>
+    <button class="tab" id="tab-now" data-tab="now" title="Now Playing" aria-label="Now Playing">
+        <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+    </button>
     <button class="tab settings-toggle" id="btn-settings" title="Settings" aria-label="Settings">
         <!--
           An inline SVG gear, like the transport icons: Tizen 2.4's system font
