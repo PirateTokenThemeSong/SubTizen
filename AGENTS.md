@@ -99,6 +99,11 @@ finish a change, commit it, push it, then report. Straight to `main` — no bran
 - Push immediately after committing. If the push fails, say so plainly — do not leave
   commits sitting locally and do not rewrite pushed history.
 
+## Reporting
+
+Short answers. Bullets over paragraphs, no restating what the diff shows, no closing summary of
+what was just said. The user reads two or three lines, not walls of text.
+
 ## Keeping docs honest
 
 - Internal behaviour change → update `HANDOVER.md` (it records *why*, and regressions in
