@@ -34,6 +34,11 @@
   (a stock Windows Git Bash has none), instead of failing.
 
 ### Fixed
+- Synced from upstream 1.2: the status bar is written with `textContent`, so a server-supplied title
+  can no longer inject markup into the page; the track number in an album listing is escaped; the
+  Now Playing backdrop tint now also works when the browser refuses to read a cross-origin cover (it
+  is fetched again as a blob and sampled from there); and the right-hand column of the album, artist
+  and playlist lists sits flush with the row edge instead of floating mid-row.
 - Clicking (or pressing Enter on) a song in the **Favorites** row did nothing at all: the row was
   added without its click/Enter binding. Every home row is now bound from the DOM, so a new row
   cannot be forgotten the same way.

@@ -1625,7 +1625,13 @@ body.no-player #status {
 .artist-text {
     display: inline-block;
     vertical-align: middle;
-    width: 1180px;
+    /*
+     * Sized so the right-hand column (the letter here, the year or song count
+     * on playlists and albums) sits flush with the row's inner edge instead of
+     * floating in the middle of it: row inner width (1760 - 52 of padding)
+     * minus art 72, its 24 gutter and the 60 of the letter column.
+     */
+    width: 1552px;
 }
 
 .artist-name {
@@ -1707,7 +1713,8 @@ body.no-player #status {
 .playlist-text {
     display: inline-block;
     vertical-align: middle;
-    width: 1180px;
+    /* Same idea as .artist-text, with the 130px count column. */
+    width: 1482px;
 }
 
 .playlist-name {

@@ -213,7 +213,12 @@
 
     function setStatus(message, isError) {
         var cls = 'status' + (isError ? ' error' : '');
-        el.status.innerHTML = message || '';
+        /*
+         * textContent, not innerHTML: a message can carry a server-supplied
+         * title, and writing markup with it let a track name inject tags into
+         * the page (upstream fixed this in 1.2).
+         */
+        el.status.textContent = message || '';
         if (statusTimer) {
             global.clearTimeout(statusTimer);
             statusTimer = null;
@@ -1139,7 +1144,8 @@
                 '<li class="track' + enter.cls + '"' + enter.style + ' data-index="' + i + '"' +
                     ' data-id="' + escapeHtml(song.id || '') + '"' +
                     ' data-title="' + escapeHtml(song.title) + '" tabindex="0">' +
-                    '<span class="track-num">' + (song.track || (i + 1)) + '</span>' +
+                    '<span class="track-num">' +
+                        escapeHtml(String(song.track || (i + 1))) + '</span>' +
                     '<span class="track-title">' + escapeHtml(song.title) + '</span>' +
                     '<span class="track-dur">' + formatDuration(song.duration) + '</span>' +
                 '</li>'
@@ -2408,6 +2414,59 @@
         }
     }
 
+    /*
+     * A cover from another origin taints the canvas, so `tintFromImage()` gives
+     * up and the screen stays on the flat fallback. The same bytes can be read
+     * over XHR — the API already works cross-origin — so fetch them as a blob,
+     * wrap them in a same-origin blob URL and sample that instead.
+     */
+    function tintViaBlob(url, seq) {
+        var xhr, blobUrl, img;
+
+        if (!global.URL || !global.URL.createObjectURL || !global.Blob) {
+            if (seq === npTintSeq) {
+                setNowTint(null);
+            }
+            return;
+        }
+        xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.responseType = 'blob';
+        xhr.onload = function () {
+            if (seq !== npTintSeq) {
+                return;
+            }
+            if (xhr.status !== 200 || !xhr.response) {
+                setNowTint(null);
+                return;
+            }
+            blobUrl = global.URL.createObjectURL(xhr.response);
+            img = new Image();
+            img.onload = function () {
+                var tint;
+                global.URL.revokeObjectURL(blobUrl);
+                if (seq !== npTintSeq) {
+                    return;
+                }
+                tint = tintFromImage(img);
+                setNowTint(tint || null);
+            };
+            img.onerror = function () {
+                global.URL.revokeObjectURL(blobUrl);
+                if (seq === npTintSeq) {
+                    setNowTint(null);
+                }
+            };
+            img.src = blobUrl;
+        };
+        xhr.onerror = function () {
+            if (seq === npTintSeq) {
+                setNowTint(null);
+            }
+        };
+        xhr.send();
+    }
+
     function tintNowPlaying(song) {
         var seq = ++npTintSeq;
         var img;
@@ -2418,10 +2477,16 @@
         }
         img = new Image();
         img.onload = function () {
+            var tint;
             if (seq !== npTintSeq) {
                 return;
             }
-            setNowTint(tintFromImage(img));
+            tint = tintFromImage(img);
+            if (tint) {
+                setNowTint(tint);
+            } else {
+                tintViaBlob(img.src, seq);
+            }
         };
         img.onerror = function () {
             if (seq === npTintSeq) {

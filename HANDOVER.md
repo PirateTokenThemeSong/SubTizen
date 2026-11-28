@@ -172,8 +172,11 @@ so a slow reply for a previous track cannot overwrite the current one.
 **Backdrop tint.** The backdrop is a three-stop gradient tinted from the album art: the cover
 is drawn to a 24x24 canvas, the average colour of its opaque pixels is converted to HSL, and
 the saturation and lightness are clamped so pale or near-black art still yields a readable
-backdrop. A cross-origin cover taints the canvas, in which case the tint is skipped and the
-CSS fallback gradient is used. The tint is painted on `#backdrop` as well as the screen, so
+backdrop. A cross-origin cover taints the canvas. When that happens the tint is not given up on: the
+same bytes are read with an XHR (`tintViaBlob()`), wrapped in a same-origin blob URL and sampled from
+there, so the backdrop still gets its colour — Navidrome serves covers without the header the canvas
+needs, and every sampled cover used to fall back to the flat gradient. If even that fails, the CSS
+fallback gradient is used. (Taken from upstream 1.2.) The tint is painted on `#backdrop` as well as the screen, so
 it runs edge to edge behind the nav bar instead of being cut off by it; the nav pill, theme
 toggle, tabs, and avatar turn translucent white while the screen is up so the album colour
 reads through them. The tint is cleared when the screen is left, otherwise the album colour
@@ -213,7 +216,11 @@ re-asks the server while `toggleAlbumView()` only re-renders what is loaded.
 `alphabeticalByArtist`, `newest`, `highest`), so paging stays exact and nothing is re-sorted in memory.
 
 **List or grid.** List rows reuse the playlist row markup and CSS (`.playlist`, `.playlist-art`, ...):
-it is the generic list-row shape. Grid view renders the home card markup into the same element with the
+it is the generic list-row shape. `.playlist-text` and `.artist-text` carry a fixed width sized so the
+right-hand column lands flush with the row's inner edge (1760 px of row, minus its 52 px of padding,
+the 72 px art, its 24 px gutter and the 60-130 px of the right column); at the old 1180 px the year
+floated in the middle of the row. Change those widths by measuring the row and the column edge, not by
+eye. Grid view renders the home card markup into the same element with the
 class flipped to `grid album-grid`, which is the flash row's flex layout with `flex-wrap: wrap` and the
 shelf's scrolling padding removed (`.album-grid` in the CSS). The card markup is what makes the D-pad
 free: `cardsPerRow()` measures a visual row and `moveAlbumGrid()` steps by it, while Left/Right walk one
