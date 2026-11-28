@@ -22,6 +22,14 @@ AirPlay bridge. Two independent halves, no shared build: `app/` is the packaged 
 - Bridge demo without an iPhone/TV: `node bridge/subtizen-bridge.js --demo` (test tone,
   fake metadata).
 
+## Screenshots
+
+`docs/screenshots/*.png` are captured at 1920x1080 from the app pointed at `docs/fixture-server.py`
+(`python docs/fixture-server.py`, port 4594): a curated 24-album library whose cover art is generated
+on the fly (diagonal gradient plus circles), so they can be re-shot without the real server. Seed
+`subtizen.connection` with that URL plus a `subtizen.history` of six albums, serve `app/` over HTTP,
+drive the UI, and screenshot; the four files are Home (light and dark), Artists and Search.
+
 ## Layout
 
 - `app/js/*.js` are loaded in a fixed order by `app/index.html` (md5 → keys → subsonic →
