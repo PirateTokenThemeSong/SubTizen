@@ -15,41 +15,26 @@
 
 ---
 
-A 10-foot music client driven entirely by the remote control. Talks to any
-Subsonic-compatible server — Navidrome, Airsonic, Gonic, Subsonic — and renders an
-Apple Music–style interface with synced lyrics.
+A 10-foot music client driven entirely by the remote. Talks to Navidrome, Airsonic, Gonic or
+Subsonic, and renders an Apple Music–style UI with synced lyrics.
 
-> **This is a fork of [therosaer/SubTizen](https://github.com/therosaer/SubTizen).** The app, its
-> Tizen 2.4 limits and the AirPlay bridge are upstream's work; the browsing, settings and deploy
-> side has been rebuilt here. What differs is listed below.
+**Fork of [therosaer/SubTizen](https://github.com/therosaer/SubTizen).** The app, its Tizen limits
+and the AirPlay bridge are upstream's.
 
 ## Fork changes
 
-- **Home and Albums are separate tabs.** Home keeps the card rows (Recently Played, Favorites,
-  Recently Added, Top Picks); Albums is the whole library in a tab of its own, shaped like Artists
-  and Playlists instead of a shelf of songs called "Albums".
-- **Sort and view on Albums.** A-Z, Artist, Recently added or Most played — the *server* sorts, so
-  paging stays exact — in a vertical list or a grid of covers.
-- **Per-library switches.** Every music folder the server exposes has an on/off switch in the
-  settings screen. With a subset on, the app asks each enabled library and merges the answers, and
-  the album list keeps its sort order across them.
-- **A settings screen behind the gear**: theme, whether the AirPlay tab exists, the libraries, and
-  what the Channel Up/Down buttons do.
-- **Mappable Channel buttons.** Now Playing, Home or Albums tab, next/previous track, play/pause, or
-  nothing. The app registers the keys, so they stop changing channel inside the app (on a set that
-  hands them over at all — the key overlay, press `0` three times, says whether yours does).
-- **Nav bar rework.** Search leads as a magnifier, Home is the default tab, and Now Playing sits
-  next to the gear as a play triangle.
-- **No credential flash.** A saved connection shows a home-shaped skeleton while the library loads;
-  the connect form only appears if the server stops answering.
-- **`tools/deploy.sh`** builds, signs and installs on the TV in one command through the Apps2Samsung
-  CLI, and `tools/package.sh` falls back to Python's `zipfile` where `zip` is missing.
-- **Fixes on top of upstream 1.2** (which contributed the `textContent` status bar, escaped track
-  numbers, the blob-sampled cover tint and aligned list columns): the Favorites row activates at
-  all, the focused tab's label is readable in dark mode, and scrolling back up brings the section
-  title with it.
+- **Home and Albums are separate tabs.** Home = the card rows; Albums = the library, like Artists.
+- **Albums has sort and view.** A-Z, Artist, Recently added, Most played — sorted by the server, so
+  paging stays exact — as a list or a grid.
+- **Per-library switches** in settings. With a subset on, the app queries each library and merges.
+- **Settings behind the gear**: theme, AirPlay tab on/off, libraries, Channel button mapping.
+- **Mappable Channel Up/Down**, if your TV hands the keys to apps.
+- **Nav rework**: search magnifier first, Home default, Now Playing by the gear as a play icon.
+- **No credential flash**: a skeleton shows while a saved connection loads.
+- **`./tools/deploy.sh`**: build, sign and install on the TV in one command.
+- Fixes: Favorites row activates, tab label readable in dark mode, scrolling up restores the title.
 
-`CHANGELOG.md` has the detail, `HANDOVER.md` the engineering notes.
+`CHANGELOG.md` has the detail.
 
 ## Screenshots
 
@@ -61,191 +46,142 @@ Apple Music–style interface with synced lyrics.
 |---|---|
 | ![Artists screen with A–Z letter strip](docs/screenshots/artists.png) | ![Search screen with on-screen keyboard](docs/screenshots/search.png) |
 
-## Features
-
-- 🎵 **Plays your library** — streams from any Subsonic server, transcoding FLAC/Ogg to MP3
-- 🖼️ **Apple Music–style UI** — lavender gradient, translucent nav pill, artwork card rows
-- 🎛️ **Full remote support** — D-pad, media keys, number-pad track jumps
-- 📋 **Server playlists** — your Navidrome/Airsonic playlists, fetched live and playable
-- 🎤 **Synced lyrics** — per-line highlighting from LRCLIB, backdrop tinted from album art
-- 🌗 **Dark mode** — remembered across launches
-- ✨ **Smooth motion** — covers fade in, rows rise in, the focused card grows, a card's art flies into the album page and back, and Now Playing's lyrics glide while the cover breathes with play and pause. On a slow TV the app notices and switches the optional motion off by itself ("lite mode")
-- 🔍 **Search** — on-screen keyboard, since a TV remote has no text input
-- ⚙️ **Settings** — a gear in the nav bar opens theme (dark / light), a switch that hides the AirPlay tab on a TV that never casts, a per-library on/off for each music folder your server exposes, and what the Channel Up/Down buttons do
-- 🔀 **Shuffle and repeat** — on the Now Playing screen; remembered across launches
-- ❤️ **Favorites** — a heart on Now Playing stars the track on your server, and a Favorites row on Home lists them
-- 📃 **Up Next** — see what plays next (in shuffled order too) and jump to any track
-- 🎚️ **Mini-player** — a slim bar on every screen that also shows an AirPlay cast, with a green dot on the AirPlay tab
-- ✅ **Scrobbling** — plays count on your server (Top Picks, play counts), and a track that fails to play is skipped
-- 📡 **AirPlay receiver** — cast from an iPhone or Mac to the TV through a small [bridge](bridge/README.md) that runs on another machine on your network (artwork, title, progress; about 3–4 s delay)
-
 ## Screens
 
 | Screen | What it does |
 |---|---|
-| **Home** | Recently Played, Favorites, Recently Added and Top Picks as horizontal card rows that page as you scroll right; empty rows are hidden |
-| **Albums** | Every album on the server, with a **Sort** (A-Z, Artist, Recently added, Most played) and a **View** (list or grid of covers) above it; Enter opens it. Loads 100 at a time as you scroll down |
-| **Artists** | Every artist A–Z, with a letter strip; Enter opens their albums |
-| **Playlists** | Playlists from the server, with owner and song count; Enter opens the track list |
-| **Search** | On-screen keyboard with debounced results, albums first then songs |
-| **Now Playing** | Large art, synced lyrics, seeker, transport buttons, shuffle/repeat, Favorite and Up Next |
-| **AirPlay** | Shows what is being cast to the bridge, with artwork, title and progress; switches here automatically when a cast starts. The username icon in the nav bar reopens the connection settings, including the bridge address |
-| **Player bar** | Slim and persistent on every screen except Now Playing; appears once something plays or is cast |
+| **Home** | Recently Played, Favorites, Recently Added, Top Picks as card rows |
+| **Albums** | The library, with **Sort** and **View** (list / grid) above it |
+| **Artists** | Every artist A–Z, with a letter strip |
+| **Playlists** | Playlists from the server; Enter opens the track list |
+| **Search** | On-screen keyboard, debounced |
+| **Now Playing** | Art, lyrics, seeker, transport, shuffle/repeat, Favorite, Up Next |
+| **AirPlay** | What is being cast, with artwork and progress |
+| **Player bar** | Slim bar on every screen but Now Playing |
+
+## Features
+
+- Streams from any Subsonic server, transcoding FLAC/Ogg to MP3
+- Full remote support: D-pad, media keys, number-pad track jumps
+- Synced lyrics from LRCLIB, backdrop tinted from the album art
+- Dark mode, remembered
+- Motion that switches itself off on slow hardware ("lite mode")
+- Shuffle, repeat, Favorites, Up Next, scrobbling
+- Server playlists; search by on-screen keyboard
+- AirPlay receiver through a small bridge on another machine (~3–4 s delay)
 
 ## Project layout
 
 ```
-app/                 the web app (this is what gets packaged)
-  config.xml         Tizen widget manifest, required_version="2.4"
-  index.html         nav pill + all screens + transport bar
-  css/style.css      Apple Music-inspired 10-foot UI, D-pad focus styling
-  js/subsonic.js     Subsonic REST client (XHR, no fetch)
-  js/lyrics.js       LRCLIB synced-lyrics client (XHR, no fetch)
-  js/keys.js         Tizen remote key registration + keycode constants
-  js/airplay.js      AirPlay bridge client (status polling + stream playback)
-  js/app.js          UI logic, playback, remote keybindings
-  lib/md5.js         pure-JS MD5 (RFC 1321 verified)
-  res/icon.png       app icon
-bridge/              AirPlay bridge service (runs on another machine, not the TV)
+app/                 the widget (this is what gets packaged)
+  config.xml         Tizen manifest, required_version="2.4"
+  index.html         nav bar + all screens + transport bar
+  css/style.css      the 10-foot UI
+  js/subsonic.js     Subsonic REST client (XHR)
+  js/lyrics.js       LRCLIB client (XHR)
+  js/keys.js         remote key registration + codes
+  js/airplay.js      AirPlay bridge client
+  js/app.js          UI, playback, remote handling
+  lib/md5.js         pure-JS MD5 (token auth)
+bridge/              AirPlay bridge service (runs off the TV)
 tools/package.sh     builds dist/SubTizen.wgt
+tools/deploy.sh      builds, signs and installs on the TV
 ```
-
-## Package identity
-
-Tizen requires the package id to be **exactly 10 alphanumeric characters**, so
-`config.xml` uses `SubTizen01` as `tizen:application/@package` and
-`SubTizen01.SubTizen` as the application id. The widget `version` is bumped for each
-release; the current release is `1.1`.
 
 ## Build
 
 ```bash
-./tools/package.sh
+./tools/package.sh          # -> dist/SubTizen.wgt
 ```
 
-Produces `dist/SubTizen.wgt`. Uses the Tizen Studio packager if installed at
-`~/tizen-studio` (set `TIZEN_PROFILE` to your signing profile), otherwise falls back to
-plain `zip` or, when that is missing, Python's `zipfile` — a `.wgt` is just a zip with
-`config.xml` at the root. Note that a TV can reject an **unsigned** package
-(`install failed[118]`); if yours does, sign it with a certificate that includes the TV's DUID
-(for example with Tizen Studio's Certificate Manager, or `tizen-cli build`).
+Uses Tizen Studio if `~/tizen-studio` exists (set `TIZEN_PROFILE` to sign), else `zip`, else
+Python's `zipfile`. An **unsigned** package may be refused (`install failed[118]`): sign it with a
+certificate that includes the TV's DUID.
 
-## Install on the TV
-### Manual
-Grab `SubTizen.wgt` from the [latest release](../../releases/latest), or build it
-yourself with `./tools/package.sh`.
+Package id must be exactly 10 alphanumerics: `SubTizen01`, app id `SubTizen01.SubTizen`.
 
-1. On the TV: **Apps → Settings → Developer mode**, enable it, and set the host PC's IP.
-2. Reboot the TV, then:
+## Install
 
-   ```bash
-   sdb connect <TV_IP>:26101
-   sdb install dist/SubTizen.wgt
-   ```
+Manual: TV → **Apps → Settings → Developer mode**, set the host PC's IP, reboot, then
 
-3. Launch **SubTizen** from the Apps screen.
+```bash
+sdb connect <TV_IP>:26101
+sdb install dist/SubTizen.wgt
+```
 
-### Apps2Samsung
-Get the Apps2Samsung app and search for Subtizen
-https://github.com/Apps2Samsung/Apps2Samsung
+Or use [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).
 
-### One command from a checkout
+One command from a checkout:
 
 ```bash
 ./tools/deploy.sh --launch
 ```
 
-Builds the widget, signs it with the Apps2Samsung CLI's certificate for your TV and installs
-it (opening it with `--launch`). No Tizen Studio, `sdb` or `zip` needed. The TV address is
-read from `tools/tv.local` (gitignored, one line with the IP — `./tools/deploy.sh --scan`
-finds it) or `$SUBTIZEN_TV`. The TV needs Developer Mode on, with this machine's IP as the
-Host PC IP; a TV often drops the first SDB connection, so the script retries before failing.
+Needs Developer Mode with this machine as the Host PC IP. The address comes from
+`tools/tv.local` (gitignored) or `$SUBTIZEN_TV`; `--scan` finds it. Retries the SDB connection a TV
+tends to drop.
 
 ## AirPlay (optional)
 
-A 2016 TV's web runtime cannot advertise Bonjour services, accept connections or decode AirPlay
-audio, so receiving is done by a small Node service in [`bridge/`](bridge/README.md) that you run
-on another always-on machine on the same network (a Raspberry Pi, a NAS, your Navidrome host).
-It receives the AirPlay audio with [shairport-sync](https://github.com/mikebrady/shairport-sync)
-and re-serves it, plus the track info and artwork, to the app over HTTP. The bridge has nothing to
-do with your Subsonic server.
+A 2016 TV can't advertise Bonjour or decode AirPlay, so [`bridge/`](bridge/README.md) does it on
+another machine (shairport-sync + ffmpeg, Node 16+, no npm packages).
 
-1. Install `shairport-sync`, `ffmpeg` and Node.js 16+ on that machine, then run
-   `node bridge/subtizen-bridge.js --name SubTizen`.
-2. In SubTizen, set the **AirPlay bridge** address on the connect screen (for example
-   `http://192.168.0.10:5100`), or later via the username icon in the nav bar. Left blank, it uses
-   your Subsonic server's host on port 5100.
-3. Pick **SubTizen** in the AirPlay menu on your iPhone or Mac and play something. The app switches
-   to the AirPlay tab by itself.
+1. `node bridge/subtizen-bridge.js --name SubTizen` on that machine.
+2. Set the **AirPlay bridge** address on the connect screen (default: server host, port 5100).
+3. Pick **SubTizen** on your iPhone or Mac. The app switches to the AirPlay tab.
 
-If the bridge machine runs a firewall, allow your local network to reach it. See the
-[bridge README](bridge/README.md#firewall) for the details.
-
-What to expect: audio plays through Samsung's AVPlay player and runs about **3–4 seconds behind**
-the phone (that is the TV player's own buffering; the bridge sends audio almost immediately).
-Pause, skip and volume are controlled from the phone. The TV remote's play/pause only mutes or
-unmutes the stream on the TV, because iPhones give an AirPlay 2 receiver no way to send commands back.
+Audio runs ~3–4 s behind the phone (the TV player's own buffering). Transport is the phone's; the
+remote's play/pause only mutes the stream. Firewall notes in the [bridge README](bridge/README.md#firewall).
 
 ## Remote control
 
 | Key | Action |
 |---|---|
 | Up / Down / Left / Right | Move focus |
-| Enter | Activate focused card, track, or button |
-| Back / Return | Go back one screen |
+| Enter | Activate |
+| Back / Return | Back one screen |
 | MediaPlay / MediaPause / MediaPlayPause | Playback control |
-| MediaStop | Stop and rewind to 0 |
-| MediaRewind / MediaFastForward | Seek back / forward 10s |
+| MediaStop | Stop, rewind to 0 |
+| MediaRewind / MediaFastForward | Seek ∓10 s |
 | MediaTrackNext / MediaTrackPrevious | Next / previous track |
-| Number pad | Jump to track N in the open album |
+| Number pad | Track N in the open album |
+| Channel Up / Down | Whatever settings maps them to |
 
-Media and number keys only reach the page if the app registers them first via
-`tizen.tvinputdevice.registerKey()`, which also requires the
-`http://tizen.org/privilege/tv.inputdevice` privilege in `config.xml`. Without it the
-registration fails silently and the remote's play/pause button does nothing.
-
-Keycodes vary between TV models, so `keys.js` asks the device what it supports and
-dispatches on the key *name*, falling back to hardcoded constants only when the device
-reports nothing. If a button still does nothing, **press `0` three times** to show an
-on-screen overlay of the last keycodes received.
+Media and number keys only arrive if the app registers them, which needs the
+`tv.inputdevice` privilege in `config.xml`. Codes differ per model, so dispatch is on the key
+*name*. A button doing nothing? Press `0` three times for the on-screen code overlay.
 
 ## Tizen 2.4 constraints
 
 | Constraint | Consequence |
 |---|---|
 | No `fetch` | All API calls use `XMLHttpRequest` |
-| No `window.crypto.subtle` | `lib/md5.js` provides MD5 for token auth |
-| WebKit decodes MP3/AAC, **not FLAC or Ogg/Opus** | Stream requests pass `format=mp3` |
-| `maxBitRate` alone transcodes to **Ogg/Opus** | Always send `format=mp3` too |
-| No ES6 modules / no build step | Plain scripts, ES5 syntax, IIFEs |
-| WebKit does **not** move focus on arrow keys | D-pad navigation implemented in JS |
-| Media/number keys are **not delivered unless registered** | `keys.js` registers them at startup |
-| The `<audio>` element buffers ~20 s of a live stream and hides it from the page | AirPlay audio plays through Samsung AVPlay (`webapis.avplay`), with Web Audio tried first where it exists |
+| No `crypto.subtle` | `lib/md5.js` for token auth |
+| No FLAC / Ogg decoding | Streams request `format=mp3` |
+| `maxBitRate` alone gives Ogg | Always send `format=mp3` |
+| No modules, no build step | Plain ES5 scripts, IIFEs |
+| Arrows don't move focus | D-pad navigation in JS |
+| Keys aren't delivered unless registered | `keys.js` registers at startup |
+| `<audio>` buffers ~20 s of a live stream | AirPlay plays through AVPlay |
 
-## Security notes
+## Security
 
-- **Token authentication** (`t=md5(password+salt)`, `s=salt`) is used by default, so the
-  password itself never appears in a URL (server logs, proxies, on-screen errors). A server
-  that refuses tokens with a Subsonic error (API older than 1.13, or LDAP users) is retried
-  once with the legacy plaintext `p=` login, and that choice is remembered. The password is
-  still stored in `localStorage` (the token is derived from it) and the stream and cover URLs
-  carry a reusable token, so this is still meant for a trusted home LAN, **not the internet**.
-- **Lyrics leave the LAN.** Track title, artist, and album are sent to LRCLIB. No
-  credentials or server address are included. Point `BASE` in `app/js/lyrics.js` at a
-  self-hosted instance to avoid this.
+- Token auth (`t=md5(password+salt)`) by default, with a one-time fallback to plaintext `p=` for old
+  servers. The password still sits in `localStorage`, and stream/cover URLs carry a reusable token:
+  a trusted home LAN, **not** the internet.
+- **Lyrics leave the LAN.** Title, artist and album go to LRCLIB. Point `BASE` in
+  `app/js/lyrics.js` at a self-hosted instance to avoid it.
 
 ## Known gaps
 
-- The queue is the open album, playlist or search result: Up Next shows it and lets you jump, but you can't add to or reorder it
+- The queue is the open album, playlist or search result (no add or reorder)
 - No volume control
-- AirPlay: about 3–4 s behind the phone, and no transport control of the phone from the TV remote
+- AirPlay is ~3–4 s behind the phone and can't be controlled from the TV
 - Servers that don't send `Access-Control-Allow-Origin` fail with `Network unreachable`
-  (Navidrome sends permissive headers, so direct XHR works)
 
 ---
 
-Detailed engineering notes — UI internals, D-pad and scrolling behaviour, keycode
-diagnostics, and Tizen quirks — live in [HANDOVER.md](HANDOVER.md).
+Engineering notes: [HANDOVER.md](HANDOVER.md).
 
 ## License
 
