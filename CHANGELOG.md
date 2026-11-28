@@ -32,6 +32,9 @@
   (a stock Windows Git Bash has none), instead of failing.
 
 ### Fixed
+- Clicking (or pressing Enter on) a song in the **Favorites** row did nothing at all: the row was
+  added without its click/Enter binding. Every home row is now bound from the DOM, so a new row
+  cannot be forgotten the same way.
 - Walking back up the home screen stopped with the first row's artwork at the top edge, so the
   "Recently Played" title above it could never be seen again. A reveal now brings the focused
   row's title back, and an album's, playlist's or artist's header when its first track or its
