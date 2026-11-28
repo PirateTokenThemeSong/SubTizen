@@ -1,6 +1,6 @@
 {
   "name": "subtizen-bridge",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "description": "AirPlay receiver bridge for the SubTizen Samsung TV app",
   "private": true,
   "license": "MIT",

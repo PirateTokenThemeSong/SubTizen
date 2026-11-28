@@ -1,7 +1,10 @@
-# SubTizen — engineering handover
+# Architecture and internals
 
-Detailed notes on how the app is built and why. The [README](README.md) is the short
-version; this file is the reference for anyone changing the code.
+How the app is built and why. Read the section for the area you are about to change; a regression
+here is what the next session will trust.
+
+The user-facing side lives in [`../getting-started.md`](../getting-started.md) and friends, the
+build and release steps in [`build.md`](build.md).
 
 ## Verified against
 

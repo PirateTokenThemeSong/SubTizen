@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3
 
 ### Added
 - **Albums tab.** The whole library in its own tab, 100 rows a page; Enter opens the album and
