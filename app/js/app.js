@@ -4751,19 +4751,29 @@
         }, 4000);
     }
 
-    /* What the TV reported for the keys the app registers (see keys.js). */
+    /* What the TV says about the keys the app asks it for (see keys.js). */
     function keySupportReport() {
-        var names, out = [];
-        var i;
+        var mgr = null;
+        var names = [], list, i;
 
-        if (!global.RemoteKeys || !global.RemoteKeys.supports) {
-            return 'not on TV';
+        if (global.tizen) {
+            mgr = global.tizen.tvinputdevice || global.tizen.inputdevice || null;
         }
-        names = global.RemoteKeys.channelKeyNames || [];
-        for (i = 0; i < names.length; i++) {
-            out.push(names[i] + (global.RemoteKeys.supports(names[i]) ? ':' : ':no'));
+        if (!mgr) {
+            return 'no tizen.tvinputdevice on this host';
         }
-        return 'channel keys ' + out.join(' ');
+        try {
+            list = (typeof mgr.getSupportedKeys === 'function') ?
+                (mgr.getSupportedKeys() || []) : [];
+        } catch (e) {
+            list = [];
+        }
+        for (i = 0; i < list.length; i++) {
+            if (list[i] && list[i].name) {
+                names.push(list[i].name + '(' + list[i].code + ')');
+            }
+        }
+        return 'supported: ' + (names.length ? names.join(' ') : '(none reported)');
     }
 
     function bindMediaKeys() {

@@ -1323,13 +1323,16 @@ body.no-player #status {
     left: 40px;
     top: 40px;
     z-index: 9999;
+    /* The device's whole supported-key list goes in here, so it wraps. */
+    max-width: 1000px;
     padding: 18px 26px;
     border-radius: 12px;
     background: rgba(0, 0, 0, 0.82);
     color: #fff;
-    font-size: 26px;
-    line-height: 1.5;
+    font-size: 20px;
+    line-height: 1.45;
     font-family: monospace;
+    word-wrap: break-word;
 }
 
 /* ---------- Seeker ---------- */
