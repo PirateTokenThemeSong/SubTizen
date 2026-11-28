@@ -5408,6 +5408,22 @@
         }
     }
 
+    /*
+     * Every home row activates the same way. Binding all of them from the DOM
+     * rather than one call per id is what stops a new row from being added
+     * without its click/Enter binding — the Favorites row shipped that way and
+     * was simply dead: `renderSection()` drew the cards, but nothing ever
+     * called `activateCard()` for them.
+     */
+    function bindHomeRows() {
+        var rows = document.querySelectorAll('#screen-home .grid');
+        var i;
+
+        for (i = 0; i < rows.length; i++) {
+            bindList(rows[i], activateCard);
+        }
+    }
+
     function bindTabs() {
         var tabs = document.querySelectorAll('#nav .tab');
         var i;
@@ -5881,9 +5897,7 @@
         bindAudio();
         bindAirPlay();
 
-        bindList($('recent-list'), activateCard);
-        bindList($('added-list'), activateCard);
-        bindList($('top-list'), activateCard);
+        bindHomeRows();
         bindList(el.songList, function (node) {
             playIndex(indexOfNode(node));
         });
